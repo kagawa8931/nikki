@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- アプリのアイコン：青い空に、筆でひと息に描いたような白い輪と、小さなお日さま -->
+  <defs>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="60" y1="0" x2="452" y2="512">
+      <stop offset="0" stop-color="#55a3f6" />
+      <stop offset="1" stop-color="#1a62cf" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)" />
+  <!-- 輪：外の円から、右上に少しずらした内の円をくり抜く（左下が太く、右上が細くなる） -->
+  <path
+    fill="#ffffff"
+    fill-rule="evenodd"
+    d="M256 112a150 150 0 1 0 0 300a150 150 0 1 0 0-300zM267 139a112 112 0 1 1 0 224a112 112 0 1 1 0-224z"
+  />
+  <!-- お日さまのまわりを空の色で抜いて、輪と重ならないようにする -->
+  <circle cx="362" cy="156" r="50" fill="url(#sky)" />
+  <circle cx="362" cy="156" r="32" fill="#ffd34d" />
+</svg>

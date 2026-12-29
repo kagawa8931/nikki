@@ -1,0 +1,2105 @@
+/* 日記アプリの見た目。白とさっぱりした青を基調に、押したくなる丸みと軽い動きをつける。 */
+
+:root {
+  color-scheme: light;
+
+  /* 面と文字 */
+  --bg: #f3f8fe;
+  --bg-top: #e4effd;
+  --surface: #ffffff;
+  --ink: #14243b;
+  --ink-2: #57677f;
+  --ink-3: #7c8aa2;
+  --line: #e4ebf5;
+  --line-strong: #cfdbea;
+
+  /* 青（操作できるもの） */
+  --blue: #1f73e0;
+  --blue-press: #1a61c2;
+  --blue-soft: #e8f1fe;
+  --blue-softer: #f4f8ff;
+  --danger: #dc3c3d;
+  --good: #0a8f2a;
+
+  /* 種類ごとの色。4色すべてが互いに見分けられる組み合わせを、色覚の多様性も含めて計算で確かめて選んだもの */
+  --c-diary: #257de0;
+  --c-meditation: #008a17;
+  --c-workout: #ee7fac;
+  --c-reading: #f2a600;
+  --series-1: #257de0; /* グラフの線と棒 */
+
+  --radius: 22px;
+  --tab-h: 62px;
+  --tab-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+  --shadow: 0 1px 2px rgba(20, 60, 120, 0.05), 0 8px 24px rgba(20, 60, 120, 0.07);
+  --font: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Segoe UI', sans-serif;
+  --font-num: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+}
+
+/* ---------------------------------------------------------------- 土台 */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: calc(var(--tab-h) + var(--tab-bottom) + 28px);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overflow-x: hidden;
+}
+
+/* 画面の上のほうだけ、少し濃い空色にする */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 360px;
+  z-index: -1;
+  background: linear-gradient(180deg, var(--bg-top), var(--bg));
+  pointer-events: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  /* 長押ししても文字の選択やメニューが出ないようにする */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ボタンのように押すラベル（写真を追加、JSON を読み込む など）も同じ。
+   入力欄を包んでいるラベルには付けない（iPhone では、中の入力欄まで選択できなくなることがある） */
+label[for] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 入力欄では、文字の選択と貼り付けがいつでもできるようにしておく */
+input,
+select,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+:focus-visible {
+  outline: 3px solid rgba(31, 115, 224, 0.45);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+}
+
+html.has-sheet,
+html.has-timer,
+html.has-sheet body,
+html.has-timer body {
+  overflow: hidden;
+}
+
+/* ---------------------------------------------------------------- 画面と上のバー */
+
+.view {
+  display: none;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.view.active {
+  display: block;
+  animation: view-in 0.22s ease both;
+}
+
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 8px 16px;
+  background: rgba(233, 242, 254, 0.86);
+  -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  backdrop-filter: saturate(1.4) blur(14px);
+}
+
+.topbar h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink-2);
+  transition: background 0.15s, transform 0.1s;
+}
+
+.icon-btn:active {
+  background: var(--blue-soft);
+  transform: scale(0.9);
+}
+
+/* 今日タブの日付 */
+.day-nav {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: -10px;
+}
+
+.day-title {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.day-date {
+  grid-column: 1 / -1;
+  font-family: var(--font-num);
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.day-date small {
+  margin: 0 2px 0 1px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.day-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.pill {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pill.link {
+  height: 28px;
+  background: var(--blue-soft);
+  color: var(--blue-press);
+}
+
+/* ---------------------------------------------------------------- カード */
+
+.card {
+  margin: 12px 0;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.title-meta {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.card-title .link-btn {
+  margin: -6px -4px -6px auto;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c, var(--blue));
+}
+
+.c-diary {
+  --c: var(--c-diary);
+}
+.c-meditation {
+  --c: var(--c-meditation);
+}
+.c-workout {
+  --c: var(--c-workout);
+}
+.c-reading {
+  --c: var(--c-reading);
+}
+
+/* メニュー（予定）は、日記の青い丸と区別できるよう輪にする */
+.dot.c-plan {
+  background: none;
+  box-shadow: inset 0 0 0 3px var(--blue);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.card-actions .btn {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.card-foot {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.empty {
+  padding: 4px 0 2px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.hint {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.hint.center {
+  margin-top: 8px;
+  text-align: center;
+}
+
+/* 文節の切れ目（<wbr>）でだけ折り返す。入りきらないときは途中でも折る */
+.phrase {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 改行をそのまま見せる（使用量とバージョンの行） */
+.hint.lines {
+  white-space: pre-line;
+}
+
+.hint.warn {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff6df;
+  color: #7a4f00;
+}
+
+/* ---------------------------------------------------------------- ボタン */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.12s ease, background 0.15s, box-shadow 0.15s;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn.primary {
+  background: var(--blue);
+  box-shadow: 0 6px 16px rgba(31, 115, 224, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.btn.primary:active {
+  background: var(--blue-press);
+  box-shadow: 0 2px 6px rgba(31, 115, 224, 0.3);
+}
+
+.btn.primary.done {
+  background: var(--good);
+  box-shadow: none;
+}
+
+.btn.soft {
+  background: var(--blue-soft);
+  box-shadow: none;
+  color: var(--blue-press);
+}
+
+.btn.soft:active {
+  background: #d6e6fc;
+}
+
+.btn.ghost {
+  box-shadow: none;
+  color: var(--ink-2);
+}
+
+.btn.danger {
+  background: var(--danger);
+  box-shadow: none;
+  color: #fff;
+}
+
+.btn.danger-text {
+  background: none;
+  box-shadow: none;
+  color: var(--danger);
+}
+
+.btn.small {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.btn.block {
+  display: flex;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.btn.grow {
+  flex: 1;
+}
+
+.btn.tall {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 86px;
+  padding: 12px 6px;
+  font-size: 14px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.btn svg,
+.link-btn svg,
+.chip svg {
+  flex: none;
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.btn-row.two {
+  margin-top: 0;
+}
+
+.btn-row.two > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-col {
+  display: grid;
+  gap: 10px;
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--blue-press);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link-btn:active {
+  opacity: 0.6;
+}
+
+.link-btn.center {
+  display: flex;
+  margin: 8px auto 0;
+}
+
+.round-btn {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue-press);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.1s, background 0.15s;
+}
+
+.round-btn:active {
+  transform: scale(0.9);
+  background: #d6e6fc;
+}
+
+/* ---------------------------------------------------------------- 入力欄 */
+
+.input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 16px; /* 16px より小さいと、iPhone で入力時に画面が拡大されてしまう */
+  line-height: 1.4;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 4px rgba(31, 115, 224, 0.14);
+}
+
+.input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+select.input {
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357677f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 20px;
+  text-overflow: ellipsis;
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.input.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.6;
+}
+
+.input.num {
+  padding-left: 6px;
+  padding-right: 6px;
+  font-family: var(--font-num);
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.input.inline {
+  display: inline-block;
+  width: auto;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+
+input[type='date'].input {
+  text-align: left;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.field > span:first-child {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* 単位つきの入力欄：数字を右に寄せて、単位と続けて読めるようにする */
+.with-unit {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-right: 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.with-unit:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 4px rgba(31, 115, 224, 0.14);
+}
+
+.with-unit .input {
+  flex: 1;
+  min-height: 45px;
+  padding-right: 6px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: right;
+}
+
+.with-unit .unit {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* ＋／− つきの入力（重さ・回数・セット） */
+.steppers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.stepper {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.stepper-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.stepper-label small {
+  margin-left: 3px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.stepper-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.stepper-btns button {
+  height: 40px;
+  border-radius: 12px;
+  background: var(--blue-soft);
+  color: var(--blue-press);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.1s, background 0.15s;
+}
+
+.stepper-btns button:active {
+  transform: scale(0.92);
+  background: #d6e6fc;
+}
+
+.last-hint {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.last-hint:empty {
+  display: none;
+}
+
+.run-fields {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 10px;
+}
+
+.pace {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--blue-softer);
+  font-family: var(--font-num);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.inline-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.inline-field .input {
+  width: auto;
+  min-width: 172px;
+  min-height: 44px;
+  font-weight: 600;
+}
+
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.check-line input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+
+/* ---------------------------------------------------------------- チップと切り替え */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 横にスクロールできる列（前回の内容を呼び出す） */
+.chips.scroll {
+  flex-wrap: nowrap;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding: 2px 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chips.scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* 1行に同じ幅で並べる列（時間を選ぶチップ） */
+.chips.fit {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.chips.fit .chip {
+  justify-content: center;
+  min-width: 0;
+  padding: 0 4px;
+}
+
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: transform 0.12s, background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.chip:active {
+  transform: scale(0.94);
+}
+
+.chip[aria-checked='true'],
+.chip[aria-pressed='true'] {
+  background: var(--blue);
+  box-shadow: 0 4px 12px rgba(31, 115, 224, 0.3);
+  color: #fff;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 0;
+}
+
+.chip.big {
+  justify-content: center;
+  align-items: baseline;
+  gap: 1px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 0 4px;
+  border-radius: 20px;
+  font-family: var(--font-num);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 60px;
+}
+
+.chip.big small {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.chip.big.word {
+  font-size: 16px;
+}
+
+.chip.recall {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  min-height: 50px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  line-height: 1.3;
+}
+
+.chip.recall span {
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.chip.recall[aria-pressed='true'] span {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--blue-soft);
+}
+
+.seg button {
+  min-height: 40px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 700;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+
+.seg button:active {
+  transform: scale(0.96);
+}
+
+.seg button[aria-selected='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(20, 60, 120, 0.16);
+  color: var(--blue-press);
+}
+
+.tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tag.warn {
+  background: #fff6df;
+  box-shadow: none;
+  color: #7a4f00;
+}
+
+/* 種類のタグには、色の丸を添える（文字の色は変えない） */
+.tag[class*='k-']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--c-workout);
+}
+
+.tag.k-meditation::before {
+  background: var(--c-meditation);
+}
+
+.tag.k-note::before {
+  background: var(--ink-3);
+}
+
+/* ---------------------------------------------------------------- 記録の一覧 */
+
+.list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 2px;
+  border-radius: 12px;
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.row:active {
+  background: var(--blue-softer);
+}
+
+.row-main {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.row-title {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.row-sub {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.row-chev {
+  flex: none;
+  display: grid;
+  color: var(--ink-3);
+}
+
+/* ---------------------------------------------------------------- 今日：日記・写真・読書 */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 12px 0;
+  padding: 12px 6px 12px 16px;
+  border-radius: 18px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.notice p {
+  flex: 1;
+}
+
+.notice .icon-btn {
+  margin-top: -6px;
+  color: #fff;
+}
+
+.diary-text {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.85;
+  resize: none;
+  outline: none;
+  overflow: hidden;
+}
+
+.diary-text::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+#diary-saved {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+#diary-saved.show {
+  opacity: 1;
+}
+
+.photo-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  margin-top: 10px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 16px;
+  color: var(--blue-press);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.photo-add:active {
+  background: var(--blue-softer);
+  transform: scale(0.98);
+}
+
+.photo {
+  margin-top: 12px;
+}
+
+.photo-view {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  background: var(--blue-softer);
+  overflow: hidden;
+}
+
+.photo-view img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  object-fit: cover;
+}
+
+.photo figcaption {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+.photo-full {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+
+.reading-row {
+  display: grid;
+  grid-template-columns: minmax(124px, 2fr) 3fr;
+  gap: 10px;
+}
+
+/* ---------------------------------------------------------------- メニューのチェックリスト */
+
+.checklist {
+  display: grid;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.check-item + .check-item {
+  border-top: 1px solid var(--line);
+}
+
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  margin-left: -6px;
+}
+
+.check svg {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+  stroke: transparent;
+  stroke-width: 2.6;
+  transition: background 0.18s, box-shadow 0.18s, transform 0.12s;
+}
+
+.check:active svg {
+  transform: scale(0.86);
+}
+
+.check[aria-checked='true'] svg {
+  background: var(--blue);
+  box-shadow: 0 3px 10px rgba(31, 115, 224, 0.35);
+  stroke: #fff;
+}
+
+.check.pop svg {
+  animation: pop 0.32s ease;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.check-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  padding: 10px 0;
+  text-align: left;
+}
+
+.check-main {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.check-sub {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.check-item.done .check-main {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.trainer-card > .link-btn {
+  margin-top: 6px;
+}
+
+#wo-quick > .hint {
+  margin-top: 10px;
+}
+
+.plan-card.all-done .title-meta {
+  color: var(--good);
+  font-weight: 800;
+}
+
+.upcoming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 4px 12px;
+}
+
+/* ---------------------------------------------------------------- 瞑想 */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.stat {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 6px 12px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.stat-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.stat-value {
+  font-family: var(--font-num);
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.stat-value small {
+  margin-left: 1px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stat-sub {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.timer-card {
+  padding: 18px 16px 12px;
+}
+
+.custom-min {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.custom-min .with-unit {
+  width: 136px;
+}
+
+.custom-min .input.num {
+  font-size: 24px;
+}
+
+.btn.start {
+  display: flex;
+  width: 100%;
+  min-height: 62px;
+  margin-top: 16px;
+  border-radius: 20px;
+  font-size: 19px;
+}
+
+/* タイマーの画面（全面） */
+.timer-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px calc(env(safe-area-inset-bottom, 0px) + 28px);
+  background: linear-gradient(165deg, #2f80ea 0%, #1f6fdb 50%, #1859ba 100%);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.timer-screen.show {
+  opacity: 1;
+}
+
+.timer-top {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.timer-ring {
+  position: relative;
+  width: min(74vw, 320px);
+  aspect-ratio: 1;
+}
+
+.timer-ring svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 10;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+.timer-time {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-num);
+  font-size: clamp(52px, 17vw, 76px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.2s;
+}
+
+.timer-screen.paused .timer-time {
+  opacity: 0.55;
+}
+
+.timer-status {
+  min-height: 1.6em;
+  font-size: 14px;
+  text-align: center;
+}
+
+.timer-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.timer-btn {
+  flex: 1;
+  min-height: 56px;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--blue-press);
+  font-size: 17px;
+  font-weight: 700;
+  transition: transform 0.12s;
+}
+
+.timer-btn.ghost {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.timer-btn:active {
+  transform: scale(0.96);
+}
+
+.finish-msg {
+  font-size: 16px;
+}
+
+.finish-msg strong {
+  margin-right: 2px;
+  font-family: var(--font-num);
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--blue-press);
+}
+
+/* ---------------------------------------------------------------- グラフ */
+
+.chart {
+  margin-top: 18px;
+  touch-action: pan-y;
+}
+
+.chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+/* 見出しの横に出す「今週の値」 */
+.chart figcaption strong {
+  margin-left: auto;
+  color: var(--ink);
+  font-family: var(--font-num);
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.chart-box {
+  position: relative;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.chart-svg:focus-visible {
+  outline: 3px solid rgba(31, 115, 224, 0.45);
+  border-radius: 8px;
+}
+
+.ch-grid {
+  stroke: #e7ecf3;
+  stroke-width: 1;
+}
+
+.ch-axis {
+  stroke: #c2cad6;
+  stroke-width: 1;
+}
+
+.ch-tick {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ch-line {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.ch-dot {
+  fill: var(--series-1);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.ch-bar {
+  fill: var(--series-1);
+  transition: fill 0.12s;
+}
+
+.ch-bar.on {
+  fill: #1b64be;
+}
+
+.ch-label {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ch-cross {
+  stroke: #9aa7b8;
+  stroke-width: 1;
+}
+
+.ch-hit {
+  fill: transparent;
+  cursor: crosshair;
+}
+
+.chart-tip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--ink);
+  box-shadow: 0 6px 16px rgba(16, 36, 68, 0.25);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.chart-tip strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.chart-tip span,
+.chart-tip small {
+  font-size: 11px;
+  opacity: 0.86;
+}
+
+.chart-table summary {
+  padding: 12px 0;
+  color: var(--blue-press);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 7px 6px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+
+.chart-table th {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.chart-table th:nth-child(2),
+.chart-table td:nth-child(2) {
+  text-align: right;
+}
+
+.chart-table td:nth-child(3) {
+  color: var(--ink-2);
+  text-align: right;
+}
+
+/* ---------------------------------------------------------------- カレンダー */
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 4px 0 0 -10px;
+}
+
+.cal-month {
+  min-width: 128px;
+  font-family: var(--font-num);
+  font-size: 24px;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cal-month small {
+  margin: 0 2px;
+  font-size: 14px;
+}
+
+.cal-head .pill {
+  margin-left: auto;
+  height: 32px;
+}
+
+.cal-legend {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.legend-tile {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 4px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+  transition: transform 0.12s, box-shadow 0.15s;
+}
+
+.legend-tile:active {
+  transform: scale(0.95);
+}
+
+.legend-tile[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2.5px var(--c), var(--shadow);
+}
+
+.legend-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.legend-count {
+  font-family: var(--font-num);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.legend-count small {
+  margin-left: 1px;
+  font-size: 12px;
+}
+
+.cal-card {
+  padding: 12px 8px 10px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.cal-week span {
+  padding: 2px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.cal-week .sun {
+  color: #c2414b;
+}
+
+.cal-week .sat {
+  color: var(--blue-press);
+}
+
+.cal-cell {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  min-height: 56px;
+  padding: 5px 0 8px;
+  border-radius: 14px;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.cal-cell:active {
+  background: var(--blue-softer);
+  transform: scale(0.93);
+}
+
+.cal-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-family: var(--font-num);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cal-cell.out .cal-num {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.cal-cell.out .cal-dots {
+  opacity: 0.4;
+}
+
+.cal-cell.today .cal-num {
+  box-shadow: inset 0 0 0 2px var(--blue);
+  color: var(--blue-press);
+}
+
+/* 4つの印は、いつも同じ並び順・同じ位置（色だけに頼らない） */
+.cal-dots {
+  display: grid;
+  grid-template-columns: repeat(4, 7px);
+  gap: 3px;
+  height: 7px;
+}
+
+.cal-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.cal-dots i.on {
+  background: var(--c);
+}
+
+/* 幅のせまい画面では、となりの日の印とくっつかないよう小さくする */
+@media (max-width: 359px) {
+  .cal-dots {
+    grid-template-columns: repeat(4, 5px);
+    gap: 2px;
+    height: 5px;
+  }
+
+  .cal-dots i {
+    width: 5px;
+    height: 5px;
+  }
+}
+
+/* 1つの種類だけ見ているとき：やった日を色の丸でぬる */
+.cal-cell.solo-on .cal-num {
+  background: var(--c);
+  box-shadow: none;
+  color: #fff;
+}
+
+.cal-cell.solo-on.c-reading .cal-num {
+  color: #0b0b0b;
+}
+
+.cal-cell.solo-on.today .cal-num {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--blue);
+}
+
+.cal-cell.solo-on.out .cal-num {
+  opacity: 0.4;
+}
+
+/* ---------------------------------------------------------------- 下から出るシート */
+
+.sheet-backdrop {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vvtop, 0px);
+  height: var(--vvh, 100dvh);
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(16, 36, 68, 0);
+  transition: background 0.22s ease;
+}
+
+.sheet-backdrop.show {
+  background: rgba(16, 36, 68, 0.38);
+}
+
+/* 閉じていくあいだは、タップを受けつけない */
+.sheet-backdrop.closing {
+  pointer-events: none;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100% - env(safe-area-inset-top, 0px) - 16px);
+  border-radius: 26px 26px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -8px 40px rgba(16, 36, 68, 0.18);
+  transform: translateY(100%);
+  transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sheet-backdrop.show .sheet {
+  transform: none;
+}
+
+.sheet-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 14px 10px 4px 20px;
+}
+
+.sheet-head h2 {
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.sheet-body {
+  padding: 4px 20px calc(env(safe-area-inset-bottom, 0px) + 22px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sheet-body > form > .field:first-child,
+.sheet-body > form > .steppers:first-child {
+  margin-top: 4px;
+}
+
+.sheet-body > .seg {
+  margin-bottom: 12px;
+}
+
+.sheet-msg {
+  margin-bottom: 4px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.sheet-body > .hint + .btn-col,
+.sheet-body > .sheet-msg + .btn-col {
+  margin-top: 14px;
+}
+
+.sheet-body > .btn-col + .hint {
+  margin-top: 12px;
+}
+
+.text-box {
+  max-height: 44vh;
+  margin: 10px 0 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--blue-softer);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.photo-sheet .sheet-body {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+/* メニューの取り込み */
+.sheet-body textarea.input {
+  margin-top: 10px;
+}
+
+.import-block {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--blue-softer);
+}
+
+.import-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.import-items {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.import-items li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* 「30秒 x 2・左右」のような内訳や補足 */
+.import-sub {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+/* 読み飛ばした行。何を飛ばしたかを見て、必要なら貼り付けた文章を直せるようにする */
+.import-skipped {
+  margin-top: 10px;
+}
+
+.import-skipped ul {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  padding-left: 10px;
+  border-left: 3px solid var(--line);
+}
+
+.import-skipped li {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* 設定 */
+.set-group {
+  display: grid;
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.set-group:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+.set-group h3 {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.set-group .btn.block {
+  margin-top: 0;
+}
+
+/* ---------------------------------------------------------------- 短い通知 */
+
+#toast-root {
+  position: fixed;
+  left: 0;
+  right: 0;
+  /* キーボードが出ているときは、その上に出す */
+  top: calc(var(--vvtop, 0px) + var(--vvh, 100vh) - 170px);
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--ink);
+  box-shadow: 0 8px 24px rgba(16, 36, 68, 0.3);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  pointer-events: auto;
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: none;
+}
+
+.toast button {
+  flex: none;
+  padding: 4px 2px;
+  color: #9cc8ff;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- 下のタブ */
+
+#tabbar {
+  position: fixed;
+  left: 50%;
+  bottom: var(--tab-bottom);
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  width: min(calc(100% - 24px), 480px);
+  height: var(--tab-h);
+  padding: 6px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: saturate(1.6) blur(18px);
+  backdrop-filter: saturate(1.6) blur(18px);
+  box-shadow: 0 1px 2px rgba(20, 60, 120, 0.08), 0 10px 30px rgba(20, 60, 120, 0.16);
+  transform: translateX(-50%);
+}
+
+#tabbar button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+  border-radius: 18px;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  transition: background 0.18s, color 0.18s, transform 0.12s;
+}
+
+#tabbar button:active {
+  transform: scale(0.92);
+}
+
+#tabbar button[aria-selected='true'] {
+  background: var(--blue-soft);
+  color: var(--blue-press);
+}
+
+.tab-icon {
+  display: grid;
+  height: 24px;
+}
+
+/* ---------------------------------------------------------------- そのほか */
+
+.fatal {
+  padding: 64px 8px;
+  text-align: center;
+}
+
+.fatal h1 {
+  margin-bottom: 12px;
+  font-size: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

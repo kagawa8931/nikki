@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>日記</title>
+    <meta name="description" content="日記を中心に、瞑想と運動も記録できるアプリ" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#e4effd" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <!-- ホーム画面に追加して、アプリのように使うための設定 -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="日記" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <div id="views">
+      <section class="view" id="view-today" aria-label="今日"></section>
+      <section class="view" id="view-meditation" aria-label="瞑想"></section>
+      <section class="view" id="view-workout" aria-label="運動"></section>
+      <section class="view" id="view-calendar" aria-label="カレンダー"></section>
+    </div>
+
+    <nav id="tabbar" role="tablist" aria-label="画面の切り替え"></nav>
+
+    <div id="overlay-root"></div>
+    <div id="toast-root"></div>
+
+    <!-- 種目名・種類の入力候補（これまでに記録したもの） -->
+    <datalist id="strength-names"></datalist>
+    <datalist id="other-names"></datalist>
+
+    <noscript><p style="padding: 24px">このアプリを使うには、JavaScript を有効にしてください。</p></noscript>
+    <script>
+      // 保険：アプリ本体を読み込めなかったとき（保存してある版が壊れていたとき）でも、
+      // 新しい版が届いたら自動で開き直す
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('message', function (e) {
+          var ready = document.documentElement.classList.contains('ready');
+          if (e.data && e.data.type === 'updated' && !ready) location.reload();
+        });
+      }
+    </script>
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>
