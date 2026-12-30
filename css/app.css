@@ -1129,10 +1129,119 @@ input[type='date']::-webkit-date-and-time-value {
   border-radius: 14px;
 }
 
-.reading-row {
-  display: grid;
-  grid-template-columns: minmax(124px, 2fr) 3fr;
-  gap: 10px;
+/* 読書：読書記録アプリから取り込んだ本 */
+.book-item {
+  padding: 10px 0;
+}
+
+.book-item:first-child {
+  padding-top: 2px;
+}
+
+.book-item:last-child {
+  padding-bottom: 2px;
+}
+
+.book-item + .book-item {
+  border-top: 1px solid var(--line);
+}
+
+.book-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.book-head .tag {
+  margin-top: 2px;
+}
+
+.book-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.book-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* 感想。長いものは、はじめは4行だけ見せる */
+.book-review {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--blue-softer);
+}
+
+.book-review p {
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 行で切るのは内側の段落（外側の余白に、切れた行がはみ出して見えないように） */
+.book-review.clamp p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+}
+
+.book-more {
+  margin: 0 0 -8px;
+}
+
+.tag.t-done {
+  background: #fff3d1;
+  box-shadow: none;
+  color: #6b4500;
+}
+
+.tag.t-start,
+.tag.t-reading {
+  background: var(--blue-soft);
+  box-shadow: none;
+  color: var(--blue-press);
+}
+
+/* 以前の版で入れたページ数（残っている日にだけ出る） */
+.book-legacy,
+.book-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.book-list + .book-legacy,
+.book-list + .book-foot,
+.empty + .book-foot,
+.book-legacy + .book-foot {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+/* 途中で折り返さないひとかたまり */
+.nb {
+  white-space: nowrap;
+}
+
+.book-foot .link-btn,
+.book-legacy .link-btn {
+  flex: none;
+  margin: -4px -4px -4px 0;
 }
 
 /* ---------------------------------------------------------------- メニューのチェックリスト */
@@ -1962,6 +2071,43 @@ input[type='date']::-webkit-date-and-time-value {
   font-size: 12.5px;
   color: var(--ink-2);
   overflow-wrap: anywhere;
+}
+
+/* 読書記録の取り込み */
+.steps {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 1.5em;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.steps li::marker {
+  color: var(--blue-press);
+  font-weight: 800;
+}
+
+.lib-alt {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.lib-alt textarea.input {
+  margin-top: 0;
+}
+
+.lib-alt .btn {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.sheet-body > .hint.warn:first-child {
+  margin: 0 0 12px;
 }
 
 /* 設定 */

@@ -4,6 +4,7 @@
 // Node があるなら: node tests/run.js
 
 import { formatItem, formatReport, parseItem, parseMenu } from '../js/format.js';
+import { booksOn, buildIndex, cleanBook, diffLibrary, parseLibrary, peopleOf, readingDates, spanDays, yearLabel } from '../js/library.js';
 import { lastOf, minutesBetween, progressSeries, recentByName, seriesList, streak, weekBuckets, weeklySeries } from '../js/stats.js';
 import { addDays, endOfMonth, fmtClock, fmtDuration, fmtMinutes, fmtNum, fmtPace, startOfWeek, toNumber } from '../js/util.js';
 
@@ -320,6 +321,116 @@ has(weeklySeries(workouts, 'other:ストレッチ', buckets), { unit: '分', val
 eq(recentByName(workouts, 'strength').map((w) => w.id), ['e', 'd'], '前回の内容（種目ごと）');
 eq(lastOf(workouts, 'strength', 'スクワット').id, 'd', '前回のスクワット');
 eq(lastOf(workouts, 'run').id, 'b', '前回のランニング');
+
+// ---------------------------------------------------------------- 読書記録アプリから取り込む本
+// （ここの本と感想は、テスト用に作った架空のもの）
+const throws = (fn) => {
+  try {
+    fn();
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+};
+
+has(cleanBook({ id: ' b1 ', title: '  青い駅の\n朝 ', author: '山田 花子', format: '紙の本', start: '2026-12-01', end: '2026-12-05', review: '\r\nよかった。\r\n二行目。\n\n', createdAt: 5 }), { id: 'b1', title: '青い駅の 朝', author: '山田 花子', translator: '', format: 'paper', start: '2026-12-01', end: '2026-12-05', review: 'よかった。\n二行目。', createdAt: 5, updatedAt: 0 }, '本 形をそろえる');
+has(cleanBook({ title: 'x', format: 'ebook', start: '2026/12/01', end: '2026-13-40' }, 4), { id: 'row-5', format: 'ebook', start: '', end: '' }, '本 日付でないものは空にする');
+has(cleanBook({ title: 'x', format: 'audio', createdAt: '2026-12-01T00:00:00.000Z' }), { format: '', createdAt: Date.parse('2026-12-01T00:00:00.000Z') }, '本 知らない形式は空、文字の日時は数値に');
+has(cleanBook({ author: '山田 花子' }), { title: '無題', kind: '' }, '本 題名がなければ「無題」');
+has(cleanBook({ title: 'x', kind: ' 小説\n', shelf: 'A-3' }), { kind: '小説', shelf: undefined }, '本 種類は受け取り、知らない項目は持たない');
+has(cleanBook({ title: '　新版・青い駅　朝の巻  ', author: '山田　花子' }), { title: '新版・青い駅　朝の巻', author: '山田　花子' }, '本 題名の中の全角の空白はそのまま');
+eq(cleanBook({}), null, '本 中身がなければ読まない');
+eq(cleanBook('青い駅の朝'), null, '本 文字だけは読まない');
+eq(cleanBook([1, 2]), null, '本 配列は読まない');
+
+// 「日記アプリへ渡す」でコピーされる形
+const handoff = {
+  app: 'book-record',
+  v: 1,
+  exportedAt: '2026-12-30T01:02:03.000Z',
+  books: [
+    { id: 'b3', title: '夜の図書室', author: '佐藤 一', translator: '', edition: '', format: 'ebook', start: '2026-12-20', end: '', review: '', createdAt: 30, updatedAt: 30 },
+    { id: 'b1', title: '青い駅の朝', author: '山田 花子', translator: '', edition: '2', format: 'paper', start: '2026-12-01', end: '2026-12-05', review: '静かでよかった。\nまた読みたい。', createdAt: 10, updatedAt: 11 },
+    { id: 'b2', title: '海辺の手紙', author: 'A. Example', translator: '鈴木 次郎', edition: '', format: '', start: '', end: '2026-12-05', review: '', createdAt: 20, updatedAt: 20 },
+    { id: 'b4', title: '同じ日に読んだ本', author: '', translator: '', edition: '', format: '', start: '2026-12-28', end: '2026-12-28', review: '', createdAt: 40, updatedAt: 40 },
+    { id: 'b5', title: '去年の本', author: '', translator: '', edition: '', format: '', start: '2025-12-30', end: '2026-01-02', review: '', createdAt: 5, updatedAt: 5 },
+    { id: 'b6', title: 'まだ読んでいない本', author: '', translator: '', edition: '', format: '', start: '', end: '', review: '', createdAt: 50, updatedAt: 50 },
+    { id: 'b7', title: '日付があべこべの本', author: '', translator: '', edition: '', format: '', start: '2026-12-10', end: '2026-12-08', review: '', createdAt: 60, updatedAt: 60 },
+  ],
+};
+const parsed = parseLibrary(JSON.stringify(handoff));
+eq([parsed.source, parsed.exportedAt, parsed.books.length], ['json', '2026-12-30T01:02:03.000Z', 7], '取り込み JSON');
+eq(parsed.books.map((b) => b.id), ['b3', 'b1', 'b2', 'b4', 'b5', 'b6', 'b7'], '取り込み JSON 本の id はそのまま');
+eq(parseLibrary(`コピーした内容：\n${JSON.stringify(handoff)}\n以上`).books.length, 7, '取り込み JSON 前後によけいな文字');
+eq(parseLibrary(JSON.stringify(handoff.books)).books.length, 7, '取り込み JSON 本の配列だけ');
+eq(parseLibrary(JSON.stringify({ books: [handoff.books[0], handoff.books[0], {}, null] })).books.length, 1, '取り込み JSON 同じ id と空の行は1冊に');
+eq(throws(() => parseLibrary('')), '中身が空です', '取り込み 空');
+eq(throws(() => parseLibrary('  \n ')), '中身が空です', '取り込み 空白だけ');
+eq(throws(() => parseLibrary('こんにちは')), '読書記録アプリのデータではないようです', '取り込み 関係のない文章');
+eq(throws(() => parseLibrary('日付: 2027-01-04\n- スクワット 40kg 10回 x 3')), '読書記録アプリのデータではないようです', '取り込み 運動のメニュー');
+eq(throws(() => parseLibrary('{"books":[]}')), '本が1冊も入っていませんでした', '取り込み 0冊');
+eq(throws(() => parseLibrary('{"books": [')), '読書記録アプリのデータではないようです', '取り込み 途中で切れた JSON');
+eq(throws(() => parseLibrary(JSON.stringify({ app: 'nikki', schemaVersion: 1, books: [] }))), 'これは日記アプリのバックアップです。設定の「JSON を読み込む」から読み込んでください', '取り込み 日記アプリのバックアップ');
+
+// 「CSVで書き出す」のファイル（BOM つき、行の区切りは CRLF、すべての欄が "…" で囲まれている）
+const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+const csvText =
+  '\uFEFF' +
+  [
+    ['タイトル', '著者', '訳者', '版', '形式', '読み始め', '読み終わり', '感想'],
+    ['夜の図書室', '佐藤 一', '', '', '電子書籍', '2026-12-20', '', ''],
+    ['海辺の手紙', 'A. Example', '鈴木 次郎', '', '', '', '2026-12-05', '「手紙」の話, そして海。'],
+    ['青い駅の朝', '山田 花子', '', '2', '紙の本', '2026-12-01', '2026-12-05', '静かでよかった。\r\nまた読みたい。'],
+    ['青い駅の朝', '山田 花子', '', '2', '紙の本', '2026-12-01', '2026-12-05', ''],
+  ]
+    .map((r) => r.map(q).join(','))
+    .join('\r\n');
+const fromCsv = parseLibrary(csvText);
+eq([fromCsv.source, fromCsv.exportedAt, fromCsv.books.length], ['csv', null, 4], '取り込み CSV');
+has(fromCsv.books[0], { title: '夜の図書室', author: '佐藤 一', format: 'ebook', start: '2026-12-20', end: '', createdAt: 4 }, '取り込み CSV 1行目');
+has(fromCsv.books[1], { title: '海辺の手紙', translator: '鈴木 次郎', format: '', review: '「手紙」の話, そして海。', createdAt: 3 }, '取り込み CSV コンマとかぎかっこ');
+has(fromCsv.books[2], { edition: '2', format: 'paper', review: '静かでよかった。\nまた読みたい。', createdAt: 2 }, '取り込み CSV 改行のある感想');
+eq(fromCsv.books[3].id, `${fromCsv.books[2].id}-2`, '取り込み CSV 同じ内容の行は別の本');
+eq(parseLibrary(csvText).books.map((b) => b.id), fromCsv.books.map((b) => b.id), '取り込み CSV 読み直しても id は同じ');
+eq(parseLibrary('タイトル,著者,読み終わり\nあ "い" う,か,2026-12-05\n\n').books.map((b) => [b.title, b.author, b.end]), [['あ "い" う', 'か', '2026-12-05']], '取り込み CSV 囲みのない欄と空行');
+eq(throws(() => parseLibrary('名前,値\nあ,1')), '読書記録アプリのデータではないようです', '取り込み 別の CSV');
+// 読書記録アプリに「種類」の列が増えた CSV（列の順番が変わっても、見出しの名前で読む）
+has(parseLibrary('"タイトル","著者","訳者","種類","版","形式","読み始め","読み終わり","感想"\r\n"青い駅の朝","山田 花子","","小説","2","紙の本","2026-12-01","2026-12-05","よかった"').books[0], { title: '青い駅の朝', kind: '小説', edition: '2', format: 'paper', start: '2026-12-01', end: '2026-12-05', review: 'よかった' }, '取り込み CSV 種類の列');
+has(parseLibrary('読み終わり,メモ,タイトル\n2026-12-05,あ,青い駅の朝').books[0], { title: '青い駅の朝', end: '2026-12-05', kind: '' }, '取り込み CSV 列の順番が違い、知らない列がある');
+eq(throws(() => parseLibrary(q('タイトル') + ',' + q('読み終わり'))), '本が1冊も入っていませんでした', '取り込み 見出しだけの CSV');
+
+// 日ごとに引く
+const idx = buildIndex(parsed.books);
+const titles = (r) => ({ finished: r.finished.map((b) => b.id), started: r.started.map((b) => b.id), reading: r.reading.map((b) => b.id) });
+eq(titles(booksOn(idx, '2026-12-05', '2026-12-30')), { finished: ['b1', 'b2'], started: [], reading: [] }, 'その日の本 読み終えた日（登録した順）');
+eq(titles(booksOn(idx, '2026-12-01', '2026-12-30')), { finished: [], started: ['b1'], reading: [] }, 'その日の本 読み始めた日');
+eq(titles(booksOn(idx, '2026-12-03', '2026-12-30')), { finished: [], started: [], reading: ['b1'] }, 'その日の本 読んでいる途中');
+eq(titles(booksOn(idx, '2026-12-06', '2026-12-30')), { finished: [], started: [], reading: [] }, 'その日の本 読み終えた次の日');
+eq(titles(booksOn(idx, '2026-12-28', '2026-12-30')), { finished: ['b4'], started: [], reading: ['b3'] }, 'その日の本 始めた日に読み終えた本は「読了」だけ');
+eq(titles(booksOn(idx, '2026-12-30', '2026-12-30')), { finished: [], started: [], reading: ['b3'] }, 'その日の本 読みかけは今日まで');
+eq(titles(booksOn(idx, '2026-12-31', '2026-12-30')), { finished: [], started: [], reading: [] }, 'その日の本 読みかけは明日には出さない');
+eq(titles(booksOn(idx, '2026-12-09', '2026-12-30')), { finished: [], started: [], reading: [] }, 'その日の本 日付があべこべの本は途中に出さない');
+eq(titles(booksOn(idx, '2026-12-08', '2026-12-30')), { finished: ['b7'], started: [], reading: [] }, 'その日の本 日付があべこべでも読み終えた日には出す');
+eq(titles(booksOn(idx, '2026-01-01', '2026-12-30')), { finished: [], started: [], reading: ['b5'] }, 'その日の本 年をまたぐ');
+eq([...readingDates(idx)].sort(), ['2025-12-30', '2026-01-02', '2026-12-01', '2026-12-05', '2026-12-08', '2026-12-20', '2026-12-28'], 'カレンダーの読書の日（読み始めた日と読み終えた日）');
+eq([...readingDates(buildIndex([]))], [], 'カレンダーの読書の日 本がないとき');
+const book = (id) => parsed.books.find((b) => b.id === id);
+eq(['b5', 'b1', 'b2', 'b7', 'b4', 'b3', 'b6'].map((id) => yearLabel(idx, book(id))), ['2026年の1冊目', '2026年の2冊目', '2026年の3冊目', '2026年の4冊目', '2026年の5冊目', '', ''], 'その年の何冊目か');
+eq(yearLabel(buildIndex([...parsed.books, { ...book('b5'), id: 'b0', end: '2025-12-31' }]), book('b5')), '2026年の1冊目', '何冊目かは年ごとに数える');
+eq([peopleOf(book('b1')), peopleOf(book('b2')), peopleOf(book('b4')), peopleOf({ author: '', translator: '鈴木 次郎' })], ['山田 花子', 'A. Example / 鈴木 次郎 訳', '', '鈴木 次郎 訳'], '著者と訳者');
+eq([spanDays(book('b1')), spanDays(book('b4')), spanDays(book('b5')), spanDays(book('b2')), spanDays(book('b3')), spanDays(book('b7'))], [5, 1, 4, null, null, null], '読むのにかかった日数');
+
+// 取り込みの前後の違い
+eq(diffLibrary([], parsed.books), { added: 7, changed: 0, removed: 0, total: 7 }, '違い はじめて');
+eq(diffLibrary(parsed.books, parseLibrary(JSON.stringify(handoff)).books), { added: 0, changed: 0, removed: 0, total: 7 }, '違い 同じ内容');
+const later = handoff.books
+  .filter((b) => b.id !== 'b6')
+  .map((b) => (b.id === 'b3' ? { ...b, end: '2026-12-30', review: '読み終えた。', updatedAt: 99 } : b))
+  .concat({ id: 'b8', title: '新しい本', start: '2026-12-30' });
+eq(diffLibrary(parsed.books, parseLibrary(JSON.stringify({ books: later })).books), { added: 1, changed: 1, removed: 1, total: 7 }, '違い 追加・変更・削除');
+eq(diffLibrary(parsed.books, parsed.books.map((b) => ({ ...b, updatedAt: b.updatedAt + 1 }))), { added: 0, changed: 0, removed: 0, total: 7 }, '違い 中身が同じなら変更に数えない');
+eq(diffLibrary(parsed.books, parsed.books.map((b) => (b.id === 'b1' ? { ...b, kind: '小説' } : b))), { added: 0, changed: 1, removed: 0, total: 7 }, '違い 種類が変わった');
+eq(diffLibrary(parsed.books.map(({ kind, ...b }) => b), parsed.books), { added: 0, changed: 0, removed: 0, total: 7 }, '違い 種類の項目がない古い写しと、空の種類は同じ');
 
 log(`\n${pass} 件成功、${fail} 件失敗`);
 if (fail && typeof process !== 'undefined') process.exitCode = 1;

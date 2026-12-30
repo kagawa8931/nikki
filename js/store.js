@@ -2,7 +2,8 @@
 // 変更はメモリ → 端末内の保存先 の順に反映して、画面に知らせる。
 
 import * as db from './db.js';
-import { normName, nowIso, uid } from './util.js';
+import { booksOn, buildIndex, readingDates } from './library.js';
+import { normName, nowIso, today, uid } from './util.js';
 
 export const DEFAULT_SETTINGS = {
   weekStart: 1, // 0: 日曜はじまり, 1: 月曜はじまり
@@ -21,12 +22,23 @@ export const state = {
   meditations: [], // { id, date, minutes, note, startedAt, createdAt, updatedAt }
   workouts: [], // { id, date, kind, name, ... }
   plans: new Map(), // date → { date, items: [...] }
+  // 読書記録アプリから取り込んだ本（写し）。取り込むたびに丸ごと入れ替える
+  library: { books: [], syncedAt: null, exportedAt: null, source: null },
+  // 以前の版で、この日記アプリに直接入れていた本とページ数（いまは入力欄がなく、残っている分を見せるだけ）
   books: [], // { id, title, author, ... }
   readingLogs: [], // { id, date, bookId, pages, ... }
 };
 
+const EMPTY_LIBRARY = { books: [], syncedAt: null, exportedAt: null, source: null };
+let libraryIndex = buildIndex([]);
+
+function setLibraryState(lib) {
+  state.library = lib && Array.isArray(lib.books) ? { ...EMPTY_LIBRARY, ...lib } : { ...EMPTY_LIBRARY };
+  libraryIndex = buildIndex(state.library.books);
+}
+
 // ---- 変更の通知 ----
-// 聞き手には (話題の配列, 変更元) が渡る。話題: diary / photo / meditations / workouts / plans / books / reading / settings / all
+// 聞き手には (話題の配列, 変更元) が渡る。話題: diary / photo / meditations / workouts / plans / library / books / reading / settings / all
 
 const listeners = new Set();
 export function subscribe(fn) {
@@ -50,7 +62,7 @@ const sortWorkouts = (a, b) => cmp(a.date, b.date) || cmp(a.createdAt || '', b.c
 // ---- 読み込み ----
 
 export async function load() {
-  const [diary, photoKeys, meditations, workouts, plans, books, logs, settings] = await Promise.all([
+  const [diary, photoKeys, meditations, workouts, plans, books, logs, settings, library] = await Promise.all([
     db.getAll('diary'),
     db.getAllKeys('photos'),
     db.getAll('meditations'),
@@ -59,6 +71,7 @@ export async function load() {
     db.getAll('books'),
     db.getAll('readingLogs'),
     db.get('meta', 'settings'),
+    db.get('meta', 'library'),
   ]);
   state.diary = new Map(diary.map((e) => [e.date, e]));
   state.photoDates = new Set(photoKeys);
@@ -68,6 +81,7 @@ export async function load() {
   state.books = books.sort((a, b) => cmp(a.createdAt || '', b.createdAt || ''));
   state.readingLogs = logs.sort((a, b) => cmp(a.date, b.date));
   state.settings = { ...DEFAULT_SETTINGS, ...(settings ? settings.value : {}) };
+  setLibraryState(library ? library.value : null);
 }
 
 export async function reload() {
@@ -98,6 +112,9 @@ export const workoutsOn = (date) => state.workouts.filter((w) => w.date === date
 export const readingOn = (date) => state.readingLogs.find((l) => l.date === date) || null;
 export const planOn = (date) => state.plans.get(date) || null;
 export const bookOf = (id) => state.books.find((b) => b.id === id) || null;
+// その日の本（読書記録アプリから取り込んだもの）：{ finished, started, reading }
+export const libraryOn = (date) => booksOn(libraryIndex, date, today());
+export const libraryIndexNow = () => libraryIndex;
 
 export function planItem(date, itemId) {
   const plan = state.plans.get(date);
@@ -112,7 +129,8 @@ export function dateSets() {
     diary,
     meditation: new Set(state.meditations.map((m) => m.date)),
     workout: new Set(state.workouts.map((w) => w.date)),
-    reading: new Set(state.readingLogs.filter((l) => l.pages > 0).map((l) => l.date)),
+    // 読書：本を読み始めた日と読み終えた日（＋以前の版でページ数を入れていた日）
+    reading: new Set([...readingDates(libraryIndex), ...state.readingLogs.filter((l) => l.pages > 0).map((l) => l.date)]),
   };
 }
 
@@ -422,71 +440,26 @@ export async function uncompletePlanItem(date, itemId) {
   emit(topics);
 }
 
-// ---- 本と読書 ----
+// ---- 読書（読書記録アプリから取り込んだ写し） ----
 
-export async function addBook({ title, author = '' }) {
-  const now = nowIso();
-  const book = { id: uid(), title: String(title).trim(), author: String(author).trim(), createdAt: now, updatedAt: now };
-  state.books.push(book);
-  await commit(db.put('books', book));
-  emit(['books']);
-  return book;
+// 写しを丸ごと入れ替える。books は library.js の cleanBook を通したもの
+export async function setLibrary({ books, exportedAt = null, source = null, syncedAt = null }) {
+  const lib = { books, syncedAt: syncedAt || nowIso(), exportedAt, source };
+  await db.put('meta', { key: 'library', value: lib });
+  setLibraryState(lib);
+  emit(['library']);
+  return lib;
 }
 
-export async function updateBook(id, patch) {
-  const i = state.books.findIndex((b) => b.id === id);
-  if (i < 0) return null;
-  const book = { ...state.books[i], updatedAt: nowIso() };
-  if (patch.title != null) book.title = String(patch.title).trim();
-  if (patch.author != null) book.author = String(patch.author).trim();
-  state.books[i] = book;
-  await commit(db.put('books', book));
-  emit(['books']);
-  return book;
-}
+// ---- 以前の版の読書（ページ数） ----
 
-// 本を消しても、読んだページ数の記録は残す（本の指定だけ外れる）
-export async function deleteBook(id) {
-  const i = state.books.findIndex((b) => b.id === id);
-  if (i < 0) return;
-  state.books.splice(i, 1);
-  const ops = [{ store: 'books', del: id }];
-  for (const log of state.readingLogs) {
-    if (log.bookId === id) {
-      log.bookId = null;
-      log.updatedAt = nowIso();
-      ops.push({ store: 'readingLogs', put: log });
-    }
-  }
-  await commit(db.batch(ops));
-  emit(['books', 'reading']);
-}
-
-// その日に読んだページ数（0 や空なら記録を消す）
-export async function saveReading(date, { pages, bookId }, origin) {
+// その日のページ数の記録を消す（新しく入れる欄はもうないので、消すだけ）
+export async function removeReading(date) {
   const i = state.readingLogs.findIndex((l) => l.date === date);
-  const p = Math.max(0, Math.round(pages || 0));
-  if (!p) {
-    if (i >= 0) {
-      const [old] = state.readingLogs.splice(i, 1);
-      await db.del('readingLogs', old.id);
-      emit(['reading'], origin);
-    }
-    return null;
-  }
-  const now = nowIso();
-  const log =
-    i >= 0
-      ? { ...state.readingLogs[i], pages: p, bookId: bookId || null, updatedAt: now }
-      : { id: uid(), date, bookId: bookId || null, pages: p, createdAt: now, updatedAt: now };
-  if (i >= 0) state.readingLogs[i] = log;
-  else {
-    state.readingLogs.push(log);
-    state.readingLogs.sort((a, b) => cmp(a.date, b.date));
-  }
-  await db.put('readingLogs', log);
-  emit(['reading'], origin);
-  return log;
+  if (i < 0) return;
+  const [old] = state.readingLogs.splice(i, 1);
+  await commit(db.del('readingLogs', old.id));
+  emit(['reading']);
 }
 
 // ---- すべて消す ----

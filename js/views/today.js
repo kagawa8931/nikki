@@ -1,14 +1,14 @@
-// 「今日」タブ：日記の本文・写真・読んだページ数。その日の瞑想と運動も並べて見返せる。
+// 「今日」タブ：日記の本文・写真。その日の読書（読書記録アプリから取り込んだもの）・瞑想・運動も並べて見返せる。
 // 日付は前後に動かせる（カレンダーで日をタップしたときもここを開く）。
 
 import { go } from '../nav.js';
 import { fileToPhoto, photoToUrl } from '../photo.js';
 import * as store from '../store.js';
 import { confirmSheet, icon, on, openSheet, toast } from '../ui.js';
-import { addDays, debounce, fmtMinutes, html, parseYmd, raw, relDay, today, toNumber, WEEKDAYS } from '../util.js';
+import { addDays, debounce, fmtMinutes, html, parseYmd, raw, relDay, today, WEEKDAYS } from '../util.js';
+import { fitReviews, readingCard } from './library.js';
 import { planCard } from './plan.js';
 import { meditationRow, openMeditationSheet, openWorkoutSheet, workoutRow } from './records.js';
-import { openBookSheet } from './settings.js';
 
 const ORIGIN = 'today-input';
 
@@ -16,7 +16,6 @@ let root = null;
 let date = today();
 let following = true; // 「今日」を表示中かどうか（日付が変わったら追いかける）
 let lastInputAt = 0; // 最後に文字を入れた時刻
-let bookChoice = ''; // 読書の欄で選んである本
 let photoUrl = null;
 let photoSeq = 0;
 
@@ -50,7 +49,7 @@ export function init(el) {
     const has = (t) => topics.includes(t) || topics.includes('all');
     if (has('diary')) renderDiary();
     if (has('photo')) renderPhoto();
-    if (has('reading') || has('books')) renderReading();
+    if (has('library') || has('reading') || has('books')) renderReading();
     if (has('plans')) renderPlan();
     if (has('meditations')) renderMeditations();
     if (has('workouts')) renderWorkouts();
@@ -58,10 +57,7 @@ export function init(el) {
   });
 
   // 画面を閉じる・離れるときは、書きかけをすぐ保存する
-  const flush = () => {
-    saveDiary.flush();
-    saveReading.flush();
-  };
+  const flush = () => saveDiary.flush();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flush();
     else catchUp(); // 書いている途中で日付が変わって前の日のままになっていたら、戻ってきたところで今日へ
@@ -82,6 +78,7 @@ export function show(params) {
   if (params && params.date) setDate(params.date);
   else if (following && date !== today()) setDate(today());
   else {
+    renderReading();
     renderPlan();
     renderMeditations();
     renderWorkouts();
@@ -112,6 +109,7 @@ function catchUp() {
   // 続きはそのまま前の日の日記に入り、アプリを離れて戻ったときか、タブを切り替えたときに今日へ移る。
   // 見出しなどは「昨日」の表示に直しておく
   renderHead();
+  renderReading();
   renderPlan();
   renderMeditations();
   renderWorkouts();
@@ -119,7 +117,6 @@ function catchUp() {
 
 function setDate(next, { scroll = true } = {}) {
   saveDiary.flush();
-  saveReading.flush();
   date = next;
   following = date === today();
   renderAll();
@@ -268,71 +265,13 @@ on('photo-view', () => {
   sheet.el.classList.add('photo-sheet');
 });
 
-// ---------------------------------------------------------------- 読書（読んだページ数）
-
-const saveReading = debounce((d, pages, bookId) => store.saveReading(d, { pages, bookId }, ORIGIN), 500);
-
-// この日より前で、いちばん最近読んだ本
-function lastBookId() {
-  const logs = store.state.readingLogs; // 日付の古い順
-  for (let i = logs.length - 1; i >= 0; i--) {
-    const l = logs[i];
-    if (l.date <= date && l.bookId && store.bookOf(l.bookId)) return l.bookId;
-  }
-  return null;
-}
+// ---------------------------------------------------------------- 読書（読書記録アプリから取り込んだ本）
 
 function renderReading() {
-  const log = store.readingOn(date);
-  const books = store.state.books;
-  // まだ記録のない日は、続きを読んでいるはずの本を選んだ状態にしておく（ページ数を入れるだけで済む）
-  const chosen = log ? log.bookId : lastBookId();
-  bookChoice = chosen && store.bookOf(chosen) ? chosen : '';
-  $('#reading-card').innerHTML = html`
-    <h2 class="card-title"><i class="dot c-reading"></i>読書</h2>
-    <div class="reading-row">
-      <span class="with-unit">
-        <input class="input num" id="reading-pages" inputmode="numeric" pattern="[0-9]*" value="${log ? log.pages : ''}" placeholder="0" autocomplete="off" data-input="reading-input" aria-label="読んだページ数" />
-        <span class="unit">ページ</span>
-      </span>
-      <select class="input" id="reading-book" data-change="reading-book" aria-label="読んだ本">
-        <option value="">本を選ぶ</option>
-        ${books.map((b) => html`<option value="${b.id}" ${chosen === b.id ? raw('selected') : ''}>${b.title}</option>`)}
-        <option value="__new">＋ 本を追加…</option>
-      </select>
-    </div>`.toString();
+  const card = $('#reading-card');
+  card.innerHTML = String(readingCard(date));
+  fitReviews(card);
 }
-
-function queueReading() {
-  const pages = toNumber($('#reading-pages').value) || 0;
-  const bookId = $('#reading-book').value;
-  saveReading(date, pages, bookId && bookId !== '__new' ? bookId : null);
-}
-
-on('reading-input', () => {
-  lastInputAt = Date.now();
-  queueReading();
-});
-
-on('reading-book', (select) => {
-  if (select.value !== '__new') {
-    bookChoice = select.value;
-    queueReading();
-    return;
-  }
-  // 「本を追加」をやめて閉じたときに、選んであった本が外れてしまわないよう、元の選択に戻しておく
-  select.value = bookChoice;
-  const pages = $('#reading-pages').value;
-  openBookSheet({
-    onSaved: (book) => {
-      // 追加した本をそのまま選んだ状態にする（ページ数が未入力なら、入力したときに一緒に保存される）
-      $('#reading-pages').value = pages;
-      $('#reading-book').value = book.id;
-      bookChoice = book.id;
-      queueReading();
-    },
-  });
-});
 
 // ---------------------------------------------------------------- その日のメニュー・瞑想・運動
 

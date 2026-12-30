@@ -1,5 +1,6 @@
 // 端末内の保存先（IndexedDB）の薄いラッパー。
-// 本のデータ（books / readingLogs）は、あとで読書記録アプリとつなげられるよう日記とは別の入れ物にしている。
+// 読書記録アプリから取り込んだ本（写し）は、meta の「library」に丸ごと1件で入れている（js/library.js）。
+// books / readingLogs は、以前の版で日記アプリに直接入れていた本とページ数の入れ物。
 
 const DB_NAME = 'nikki';
 const DB_VERSION = 1;
@@ -11,9 +12,9 @@ export const STORES = {
   meditations: 'id', // 瞑想の記録
   workouts: 'id', // 運動の記録
   plans: 'date', // トレーナーのメニュー（1日1件）
-  books: 'id', // 本
-  readingLogs: 'id', // 読んだページ数（日付と本にひもづく）
-  meta: 'key', // 設定など
+  books: 'id', // 以前の版で登録した本
+  readingLogs: 'id', // 以前の版で入れた、読んだページ数（日付と本にひもづく）
+  meta: 'key', // 設定、読書記録アプリから取り込んだ本
 };
 
 let opening = null;

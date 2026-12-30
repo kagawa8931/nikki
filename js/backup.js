@@ -8,12 +8,15 @@
 //   "meditations": [{ id, date, minutes, note, startedAt, createdAt, updatedAt }],
 //   "workouts":    [{ id, date, kind: "strength"|"run"|"other", name, ... }],
 //   "plans":       [{ date, items: [...] }],
-//   "books":       [{ id, title, author, createdAt, updatedAt }],          ← 読書記録アプリとつなぐ部分
-//   "readingLogs": [{ id, date, bookId, pages, createdAt, updatedAt }],    ← 同上（bookId で books を指す）
+//   "library":     { syncedAt, exportedAt, source, books: [{ id, title, author, translator, kind, edition, format, start, end, review, createdAt, updatedAt }] },
+//                                                                          ← 読書記録アプリから取り込んだ本（写し）。js/library.js を参照
+//   "books":       [{ id, title, author, createdAt, updatedAt }],          ← 以前の版で、日記アプリに直接登録していた本
+//   "readingLogs": [{ id, date, bookId, pages, createdAt, updatedAt }],    ← 以前の版で入れていたページ数（bookId で books を指す）
 //   "photos":      [{ date, type, width, height, updatedAt, dataUrl }]
 // }
 
 import * as db from './db.js';
+import { cleanBook as cleanLibraryBook } from './library.js';
 import { DEFAULT_SETTINGS, reload, state, updateSettings } from './store.js';
 import { isYmd, nowIso, today, uid } from './util.js';
 
@@ -50,6 +53,7 @@ export async function buildBackup({ includePhotos = true, onProgress } = {}) {
     meditations: state.meditations,
     workouts: state.workouts,
     plans: [...state.plans.values()].sort((a, b) => (a.date < b.date ? -1 : 1)),
+    library: state.library.books.length ? state.library : undefined,
     books: state.books,
     readingLogs: state.readingLogs,
   };
@@ -87,6 +91,7 @@ function countsOf(d) {
     meditations: n(d.meditations),
     workouts: n(d.workouts),
     plans: n(d.plans),
+    library: n(d.library && d.library.books),
     books: n(d.books),
     readingLogs: n(d.readingLogs),
   };
@@ -190,6 +195,21 @@ function cleanLog(l) {
   };
 }
 
+// 読書記録アプリから取り込んだ本（写し）。中身がなければ null
+function cleanLibrary(lib) {
+  if (!lib || typeof lib !== 'object' || !Array.isArray(lib.books)) return null;
+  const ids = new Set();
+  const books = [];
+  lib.books.forEach((raw, i) => {
+    const book = cleanLibraryBook(raw, i);
+    if (!book || ids.has(book.id)) return;
+    ids.add(book.id);
+    books.push(book);
+  });
+  if (!books.length) return null;
+  return { books, syncedAt: stamp(lib.syncedAt), exportedAt: str(lib.exportedAt, 40) || null, source: str(lib.source, 20) || null };
+}
+
 function cleanPhoto(p) {
   if (!p || !isYmd(p.date) || typeof p.dataUrl !== 'string') return null;
   try {
@@ -243,6 +263,12 @@ export async function restoreBackup(data, mode = 'merge') {
       ops.push({ store: 'readingLogs', put: row });
       byDate.set(row.date, row);
     }
+  }
+  // 読書記録の写しは丸ごと1つ。入れ替えるときはファイルのものにし、足すときは取り込んだ時刻の新しいほうを残す
+  const library = cleanLibrary(data.library);
+  if (replace) ops.push(library ? { store: 'meta', put: { key: 'library', value: library } } : { store: 'meta', del: 'library' });
+  else if (library && (!state.library.books.length || String(library.syncedAt) > String(state.library.syncedAt || ''))) {
+    ops.push({ store: 'meta', put: { key: 'library', value: library } });
   }
   let photos = 0;
   try {

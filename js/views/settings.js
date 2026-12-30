@@ -1,64 +1,12 @@
-// 設定とデータ：JSON の書き出し・読み込み、本の管理、週の始まり、データの削除。
+// 設定とデータ：JSON の書き出し・読み込み、読書記録の取り込み、週の始まり、データの削除。
 
 import { buildBackup, inspectBackup, markBackedUp, restoreBackup } from '../backup.js';
 import * as store from '../store.js';
 import { confirmSheet, icon, on, openSheet, toast } from '../ui.js';
 import { fmtDate, html, raw, ymd } from '../util.js';
+import { openLibrarySheet } from './library.js';
 
 on('open-settings', () => openSettings());
-
-// ---------------------------------------------------------------- 本
-
-export function openBookSheet({ book, onSaved } = {}) {
-  const sheet = openSheet({
-    title: book ? '本を編集' : '本を追加',
-    compact: true,
-    body: html`
-      <form novalidate>
-        <label class="field"><span>タイトル</span><input class="input" name="title" value="${book ? book.title : ''}" autocomplete="off" enterkeyhint="done" /></label>
-        <label class="field"><span>著者（任意）</span><input class="input" name="author" value="${book ? book.author || '' : ''}" autocomplete="off" enterkeyhint="done" /></label>
-        <div class="btn-row">
-          ${book ? html`<button type="button" class="btn danger-text" data-x="delete">削除</button>` : ''}
-          <button class="btn primary grow">${book ? '保存する' : '追加する'}</button>
-        </div>
-      </form>`,
-  });
-  let saving = false; // 二度押しで同じ本が2冊できないようにする
-  sheet.body.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (saving) return;
-    const title = e.target.elements.namedItem('title').value.trim();
-    const author = e.target.elements.namedItem('author').value;
-    if (!title) {
-      toast('タイトルを入力してください');
-      return;
-    }
-    saving = true;
-    let saved;
-    try {
-      saved = book ? await store.updateBook(book.id, { title, author }) : await store.addBook({ title, author });
-    } catch (err) {
-      saving = false;
-      throw err;
-    }
-    sheet.close();
-    if (onSaved) onSaved(saved);
-  });
-  sheet.body.addEventListener('click', async (e) => {
-    if (!book || !e.target.closest('[data-x="delete"]')) return;
-    const ok = await confirmSheet({
-      title: 'この本を消しますか？',
-      message: '読んだページ数の記録は残ります（本の指定だけ外れます）。',
-      ok: '消す',
-      danger: true,
-    });
-    if (!ok) return;
-    await store.deleteBook(book.id);
-    sheet.close();
-  });
-  if (!book) setTimeout(() => sheet.body.querySelector('input').focus(), 260);
-  return sheet;
-}
 
 // ---------------------------------------------------------------- 書き出し
 
@@ -89,8 +37,8 @@ const COUNT_LABEL = [
   ['meditations', '瞑想', '件'],
   ['workouts', '運動', '件'],
   ['plans', 'メニュー', '日分'],
-  ['books', '本', '冊'],
-  ['readingLogs', '読書', '日分'],
+  ['library', '読書記録', '冊'],
+  ['readingLogs', '読んだページ数', '日分'],
 ];
 
 async function importFile(file) {
@@ -195,7 +143,8 @@ function openSettings() {
 
   const draw = () => {
     const s = store.state.settings;
-    const books = store.state.books;
+    const lib = store.state.library;
+    const syncedAt = lib.syncedAt && isFinite(Date.parse(lib.syncedAt)) ? fmtDate(ymd(new Date(lib.syncedAt)), { year: true }) : '';
     sheet.body.innerHTML = html`
       <section class="set-group">
         <h3>バックアップ</h3>
@@ -212,20 +161,12 @@ function openSettings() {
       </section>
 
       <section class="set-group">
-        <h3>本</h3>
-        ${books.length
-          ? html`<ul class="list">
-              ${books.map(
-                (b) => html`<li>
-                  <button type="button" class="row" data-x="book" data-id="${b.id}">
-                    <span class="row-main"><span class="row-title">${b.title}</span>${b.author ? html`<span class="row-sub">${b.author}</span>` : ''}</span>
-                    <span class="row-chev">${raw(icon.chevron)}</span>
-                  </button>
-                </li>`
-              )}
-            </ul>`
-          : html`<p class="hint">読書の記録で選ぶ本を、ここに登録しておけます。</p>`}
-        <button type="button" class="btn soft block" data-x="book-add">${raw(icon.plus)}<span>本を追加</span></button>
+        <h3>読書記録</h3>
+        <p class="hint">
+          読書は「読書記録アプリ」でつけます。取り込むと、読み始めた日と読み終えた日に、本と感想が並びます。
+          ${lib.books.length ? `（${lib.books.length}冊${syncedAt ? `・${syncedAt}に取り込み` : ''}）` : '（まだ取り込んでいません）'}
+        </p>
+        <button type="button" class="btn soft block" data-x="library-import">${raw(icon.inbox)}<span>読書記録を取り込む</span></button>
       </section>
 
       <section class="set-group">
@@ -238,7 +179,7 @@ function openSettings() {
 
       <section class="set-group">
         <h3>このアプリについて</h3>
-        <p class="hint">日記・瞑想・運動の記録は、すべてこの端末の中に保存されます。</p>
+        <p class="hint">日記・瞑想・運動の記録と、取り込んだ読書記録は、すべてこの端末の中に保存されます。</p>
         ${isInstalled() ? '' : html`<p class="hint">iPhone では、Safari の共有ボタンから「ホーム画面に追加」を選ぶと、アプリのように使えて、データも消えにくくなります。</p>`}
         <p class="hint lines" data-x="about" hidden></p>
       </section>
@@ -258,7 +199,7 @@ function openSettings() {
 
   draw();
   unsubscribe = store.subscribe((topics) => {
-    if (topics.includes('books') || topics.includes('settings') || topics.includes('all')) draw();
+    if (topics.includes('library') || topics.includes('settings') || topics.includes('all')) draw();
   });
   const origClose = sheet.close;
   sheet.close = (r) => {
@@ -320,12 +261,8 @@ function openSettings() {
       return;
     }
 
-    if (x === 'book') {
-      openBookSheet({ book: store.bookOf(btn.dataset.id) });
-      return;
-    }
-    if (x === 'book-add') {
-      openBookSheet();
+    if (x === 'library-import') {
+      openLibrarySheet();
       return;
     }
     if (x === 'week') {
@@ -335,7 +272,7 @@ function openSettings() {
     if (x === 'wipe') {
       const ok = await confirmSheet({
         title: 'すべてのデータを消しますか？',
-        message: '日記・写真・瞑想・運動・メニュー・本の記録がすべて消えます。元には戻せません。',
+        message: '日記・写真・瞑想・運動・メニュー・取り込んだ読書記録がすべて消えます。元には戻せません。',
         ok: 'すべて消す',
         danger: true,
       });
