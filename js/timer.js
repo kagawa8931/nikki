@@ -99,6 +99,7 @@ function showStatus() {
 function mount() {
   overlay = document.createElement('div');
   overlay.className = 'timer-screen';
+  overlay.dataset.tone = 'night'; // どのタブから出ても、静かな夜の色合いにする（css/app.css）
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-label', '瞑想タイマー');
   overlay.innerHTML = html`

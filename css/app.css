@@ -1,39 +1,189 @@
-/* 日記アプリの見た目。白とさっぱりした青を基調に、押したくなる丸みと軽い動きをつける。 */
+/* 日記アプリの見た目。押したくなる丸みと軽い動きをつける。
+   色合いは画面ごとに3通りある。
+     sky   … 昼の空。白とさっぱりした青（「今日」と「カレンダー」）
+     night … 静かな夜。深い紺と、月あかりのような淡い青（「瞑想」）
+     sun   … 朝日。あたたかい白と橙（「運動」）
+   色はすべて下の変数で決めていて、data-tone をつけた要素の中は、その色合いになる。
+   どの組み合わせも、文字が読める濃さの差（コントラスト比）があることを計算で確かめてある。 */
 
 :root {
+  /* 種類ごとの色。4色すべてが互いに見分けられる組み合わせを、色覚の多様性も含めて計算で確かめて選んだもの */
+  --c-diary: #257de0;
+  --c-meditation: #008a17;
+  --c-workout: #ee7fac;
+  --c-reading: #f2a600;
+
+  --danger-fill: #d33a3b; /* 「削除する」ボタンの地（上の文字は白） */
+
+  --radius: 22px;
+  --tab-h: 62px;
+  --tab-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+  --font: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Segoe UI', sans-serif;
+  --font-num: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+}
+
+/* ---- 昼の空：「今日」「カレンダー」 ---- */
+:root,
+[data-tone='sky'] {
   color-scheme: light;
 
   /* 面と文字 */
   --bg: #f3f8fe;
   --bg-top: #e4effd;
   --surface: #ffffff;
+  --sheet-bg: #ffffff;
   --ink: #14243b;
   --ink-2: #57677f;
   --ink-3: #7c8aa2;
   --line: #e4ebf5;
   --line-strong: #cfdbea;
 
-  /* 青（操作できるもの） */
-  --blue: #1f73e0;
-  --blue-press: #1a61c2;
-  --blue-soft: #e8f1fe;
-  --blue-softer: #f4f8ff;
-  --danger: #dc3c3d;
-  --good: #0a8f2a;
+  /* 操作できるもの */
+  --accent: #1f73e0; /* 大きなボタンや、選んだチップの地 */
+  --on-accent: #ffffff; /* その上に置く文字 */
+  --accent-press: #1a61c2; /* 押しているあいだの地 */
+  --accent-ink: #1a61c2; /* 文字として置くときの色 */
+  --accent-line: #1f73e0; /* 輪や枠 */
+  --accent-soft: #e8f1fe;
+  --accent-softer: #f4f8ff;
+  --accent-soft-press: #d6e6fc;
+  --accent-rgb: 31, 115, 224; /* 影や輪郭に、透かして使う */
+  --danger: #d33a3b;
+  --good: #098527;
+  --on-good: #ffffff;
+  --warn-bg: #fff6df;
+  --warn-ink: #7a4f00;
 
-  /* 種類ごとの色。4色すべてが互いに見分けられる組み合わせを、色覚の多様性も含めて計算で確かめて選んだもの */
-  --c-diary: #257de0;
-  --c-meditation: #008a17;
-  --c-workout: #ee7fac;
-  --c-reading: #f2a600;
-  --series-1: #257de0; /* グラフの線と棒 */
-
-  --radius: 22px;
-  --tab-h: 62px;
-  --tab-bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) - 8px));
+  /* 重なりと影 */
   --shadow: 0 1px 2px rgba(20, 60, 120, 0.05), 0 8px 24px rgba(20, 60, 120, 0.07);
-  --font: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Segoe UI', sans-serif;
-  --font-num: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+  --seg-shadow: 0 1px 3px rgba(20, 60, 120, 0.16);
+  --topbar-bg: rgba(233, 242, 254, 0.86);
+  --tabbar-bg: rgba(255, 255, 255, 0.9);
+  --tabbar-shadow: 0 1px 2px rgba(20, 60, 120, 0.08), 0 10px 30px rgba(20, 60, 120, 0.16);
+  --scrim: rgba(16, 36, 68, 0.38);
+  --sheet-shadow: 0 -8px 40px rgba(16, 36, 68, 0.18);
+  --toast-bg: #14243b;
+  --toast-ink: #ffffff;
+  --toast-action: #9cc8ff;
+
+  /* グラフ */
+  --series-1: #257de0; /* 線と棒 */
+  --series-1-on: #1b64be; /* ふれている棒 */
+  --chart-grid: #e7ecf3;
+  --chart-axis: #c2cad6;
+  --chart-cross: #9aa7b8;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357677f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+}
+
+/* ---- 静かな夜：「瞑想」。タイマーの画面と、その上に重なるシートも（どのタブから出ても） ---- */
+[data-tone='night'],
+html.has-timer #overlay-root {
+  color-scheme: dark;
+
+  --bg: #0e1428;
+  --bg-top: #18224a;
+  --surface: #19223f;
+  --sheet-bg: #1d2748;
+  --ink: #e9edf8;
+  --ink-2: #a9b4cd;
+  --ink-3: #8591ad;
+  --line: #27325a;
+  --line-strong: #3a4772;
+
+  --accent: #9dbcff;
+  --on-accent: #0f1b3d;
+  --accent-press: #b7cdff;
+  --accent-ink: #b7cdff;
+  --accent-line: #9dbcff;
+  --accent-soft: #25315c;
+  --accent-softer: #1f2a50;
+  --accent-soft-press: #2f3d70;
+  --accent-rgb: 157, 188, 255;
+  --danger: #ff9a9a;
+  --good: #62d487;
+  --on-good: #0f1b3d;
+  --warn-bg: #3b3219;
+  --warn-ink: #ffd98a;
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 28px rgba(0, 0, 0, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.045);
+  --seg-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --topbar-bg: rgba(21, 30, 64, 0.84);
+  --tabbar-bg: rgba(31, 41, 78, 0.86);
+  --tabbar-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --scrim: rgba(4, 7, 18, 0.62);
+  --sheet-shadow: 0 -8px 40px rgba(0, 0, 0, 0.45);
+  --toast-bg: #2d3a68;
+  --toast-ink: #f3f6fc;
+  --toast-action: #b7cdff;
+
+  --series-1: #9dbcff;
+  --series-1-on: #c9d9ff;
+  --chart-grid: #27325a;
+  --chart-axis: #3a4772;
+  --chart-cross: #8591ad;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9b4cd' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+
+  --c-meditation: #4cc27a; /* 暗い地の上では、同じ緑を明るくして見せる */
+}
+
+/* ---- 朝日：「運動」 ---- */
+[data-tone='sun'] {
+  color-scheme: light;
+
+  --bg: #fffaf3;
+  --bg-top: #ffe7c4;
+  --surface: #ffffff;
+  --sheet-bg: #ffffff;
+  --ink: #2b1f17;
+  --ink-2: #6f5d50;
+  --ink-3: #9a8676;
+  --line: #f5eadb;
+  --line-strong: #ead8c0;
+
+  /* 明るい橙は白い文字が読みにくいので、上には濃い茶色の文字を置く。
+     白い面の上で文字や線に使うときは、同じ橙を濃くした色にする */
+  --accent: #ff9a2e;
+  --on-accent: #3b1a02;
+  --accent-press: #f0861a;
+  --accent-ink: #b04700;
+  --accent-line: #e8590c;
+  --accent-soft: #ffeeda;
+  --accent-softer: #fff6ea;
+  --accent-soft-press: #ffe3c2;
+  --accent-rgb: 236, 110, 16;
+  --danger: #d33a3b;
+  --good: #098527;
+  --on-good: #ffffff;
+  --warn-bg: #fff6df;
+  --warn-ink: #7a4f00;
+
+  --shadow: 0 1px 2px rgba(140, 80, 20, 0.05), 0 8px 24px rgba(140, 80, 20, 0.08);
+  --seg-shadow: 0 1px 3px rgba(140, 80, 20, 0.16);
+  --topbar-bg: rgba(255, 236, 208, 0.86);
+  --tabbar-bg: rgba(255, 255, 255, 0.92);
+  --tabbar-shadow: 0 1px 2px rgba(140, 80, 20, 0.08), 0 10px 30px rgba(140, 80, 20, 0.16);
+  --scrim: rgba(60, 32, 10, 0.36);
+  --sheet-shadow: 0 -8px 40px rgba(60, 32, 10, 0.18);
+  --toast-bg: #2b1f17;
+  --toast-ink: #ffffff;
+  --toast-action: #ffc59a;
+
+  --series-1: #e8590c;
+  --series-1-on: #b04700;
+  --chart-grid: #f3e9df;
+  --chart-axis: #dccbbb;
+  --chart-cross: #b3a08f;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f5d50' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+}
+
+/* 文字の色は、色合いをつけた要素ごとに決め直す。
+   （親から受けつがれるのは「変数」ではなく「決まったあとの色」なので、これがないと親の色合いの文字色のままになる） */
+[data-tone],
+html.has-timer #overlay-root {
+  color: var(--ink);
 }
 
 /* ---------------------------------------------------------------- 土台 */
@@ -61,19 +211,29 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  /* 縦に送るのはブラウザにまかせ、横に払う動きは画面の切り替え（js/pager.js）に使う。
+     1行目は、2行目の書き方を知らない古いブラウザのため */
   touch-action: manipulation;
+  touch-action: pan-y pinch-zoom;
   overflow-x: hidden;
+  transition: background-color 0.3s ease;
 }
 
-/* 画面の上のほうだけ、少し濃い空色にする */
-body::before {
-  content: '';
+/* 画面の地。上のほうだけ、少し濃い色にする。
+   2枚あるのは、横にすべらせて切り替えるあいだ、出ていく画面と入ってくる画面の色を並べて見せるため */
+#backdrop i {
   position: fixed;
   inset: 0 0 auto 0;
-  height: 360px;
+  height: 100vh;
+  height: 100lvh;
   z-index: -1;
-  background: linear-gradient(180deg, var(--bg-top), var(--bg));
+  display: none;
+  background: var(--bg-top) linear-gradient(180deg, var(--bg-top), var(--bg) 360px);
   pointer-events: none;
+}
+
+#backdrop i.on {
+  display: block;
 }
 
 button,
@@ -132,7 +292,7 @@ ul {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(31, 115, 224, 0.45);
+  outline: 3px solid rgba(var(--accent-rgb), 0.45);
   outline-offset: 2px;
 }
 
@@ -171,18 +331,30 @@ html.has-timer body {
 
 .view.active {
   display: block;
-  animation: view-in 0.22s ease both;
 }
 
-@keyframes view-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+/* 横にすべらせて切り替えるあいだ、入ってくる画面を、いま見えている範囲にぴったり重ねておく。
+   左右の位置は js/pager.js が動かす */
+.view.peek {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 100vh;
+  height: 100dvh;
+  padding-bottom: calc(var(--tab-h) + var(--tab-bottom) + 28px);
+  overflow: hidden;
+}
+
+.view.sliding,
+#backdrop i.sliding {
+  will-change: transform;
+}
+
+/* すべらせている最中は、画面の中のものを押せないようにする */
+html.sliding #views {
+  pointer-events: none;
 }
 
 .topbar {
@@ -195,7 +367,7 @@ html.has-timer body {
   gap: 8px;
   margin: 0 -16px;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 8px 16px;
-  background: rgba(233, 242, 254, 0.86);
+  background: var(--topbar-bg);
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
   backdrop-filter: saturate(1.4) blur(14px);
 }
@@ -219,7 +391,7 @@ html.has-timer body {
 }
 
 .icon-btn:active {
-  background: var(--blue-soft);
+  background: var(--accent-soft);
   transform: scale(0.9);
 }
 
@@ -269,8 +441,8 @@ html.has-timer body {
   height: 22px;
   padding: 0 10px;
   border-radius: 999px;
-  background: var(--blue);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
@@ -278,8 +450,8 @@ html.has-timer body {
 
 .pill.link {
   height: 28px;
-  background: var(--blue-soft);
-  color: var(--blue-press);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 /* ---------------------------------------------------------------- カード */
@@ -318,7 +490,7 @@ html.has-timer body {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--c, var(--blue));
+  background: var(--c, var(--accent-line));
 }
 
 .c-diary {
@@ -337,7 +509,7 @@ html.has-timer body {
 /* メニュー（予定）は、日記の青い丸と区別できるよう輪にする */
 .dot.c-plan {
   background: none;
-  box-shadow: inset 0 0 0 3px var(--blue);
+  box-shadow: inset 0 0 0 3px var(--accent-line);
 }
 
 .card-actions {
@@ -393,8 +565,8 @@ html.has-timer body {
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: #fff6df;
-  color: #7a4f00;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 
 /* ---------------------------------------------------------------- ボタン */
@@ -424,29 +596,30 @@ html.has-timer body {
 }
 
 .btn.primary {
-  background: var(--blue);
-  box-shadow: 0 6px 16px rgba(31, 115, 224, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 6px 16px rgba(var(--accent-rgb), 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  color: var(--on-accent);
 }
 
 .btn.primary:active {
-  background: var(--blue-press);
-  box-shadow: 0 2px 6px rgba(31, 115, 224, 0.3);
+  background: var(--accent-press);
+  box-shadow: 0 2px 6px rgba(var(--accent-rgb), 0.3);
 }
 
 .btn.primary.done {
   background: var(--good);
   box-shadow: none;
+  color: var(--on-good);
 }
 
 .btn.soft {
-  background: var(--blue-soft);
+  background: var(--accent-soft);
   box-shadow: none;
-  color: var(--blue-press);
+  color: var(--accent-ink);
 }
 
 .btn.soft:active {
-  background: #d6e6fc;
+  background: var(--accent-soft-press);
 }
 
 .btn.ghost {
@@ -455,7 +628,7 @@ html.has-timer body {
 }
 
 .btn.danger {
-  background: var(--danger);
+  background: var(--danger-fill);
   box-shadow: none;
   color: #fff;
 }
@@ -531,7 +704,7 @@ html.has-timer body {
   min-width: 44px;
   min-height: 44px;
   padding: 0 4px;
-  color: var(--blue-press);
+  color: var(--accent-ink);
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
@@ -551,8 +724,8 @@ html.has-timer body {
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: var(--blue-soft);
-  color: var(--blue-press);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   font-size: 24px;
   font-weight: 700;
   line-height: 1;
@@ -561,7 +734,7 @@ html.has-timer body {
 
 .round-btn:active {
   transform: scale(0.9);
-  background: #d6e6fc;
+  background: var(--accent-soft-press);
 }
 
 /* ---------------------------------------------------------------- 入力欄 */
@@ -585,8 +758,8 @@ html.has-timer body {
 
 .input:focus {
   outline: none;
-  border-color: var(--blue);
-  box-shadow: 0 0 0 4px rgba(31, 115, 224, 0.14);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.14);
 }
 
 .input::placeholder {
@@ -596,7 +769,7 @@ html.has-timer body {
 
 select.input {
   padding-right: 38px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357677f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+  background-image: var(--select-arrow);
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 20px;
@@ -661,8 +834,8 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .with-unit:focus-within {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 4px rgba(31, 115, 224, 0.14);
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.14);
 }
 
 .with-unit .input {
@@ -718,8 +891,8 @@ input[type='date']::-webkit-date-and-time-value {
 .stepper-btns button {
   height: 40px;
   border-radius: 12px;
-  background: var(--blue-soft);
-  color: var(--blue-press);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   font-size: 20px;
   font-weight: 700;
   line-height: 1;
@@ -728,7 +901,7 @@ input[type='date']::-webkit-date-and-time-value {
 
 .stepper-btns button:active {
   transform: scale(0.92);
-  background: #d6e6fc;
+  background: var(--accent-soft-press);
 }
 
 .last-hint {
@@ -751,7 +924,7 @@ input[type='date']::-webkit-date-and-time-value {
   margin-top: 10px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: var(--blue-softer);
+  background: var(--accent-softer);
   font-family: var(--font-num);
   font-size: 17px;
   font-weight: 700;
@@ -788,7 +961,7 @@ input[type='date']::-webkit-date-and-time-value {
   width: 22px;
   height: 22px;
   margin: 0;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
 }
 
 /* ---------------------------------------------------------------- チップと切り替え */
@@ -850,9 +1023,9 @@ input[type='date']::-webkit-date-and-time-value {
 
 .chip[aria-checked='true'],
 .chip[aria-pressed='true'] {
-  background: var(--blue);
-  box-shadow: 0 4px 12px rgba(31, 115, 224, 0.3);
-  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.3);
+  color: var(--on-accent);
 }
 
 .presets {
@@ -904,7 +1077,8 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .chip.recall[aria-pressed='true'] span {
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--on-accent);
+  opacity: 0.88;
 }
 
 .seg {
@@ -914,7 +1088,7 @@ input[type='date']::-webkit-date-and-time-value {
   gap: 4px;
   padding: 4px;
   border-radius: 16px;
-  background: var(--blue-soft);
+  background: var(--accent-soft);
 }
 
 .seg button {
@@ -932,8 +1106,8 @@ input[type='date']::-webkit-date-and-time-value {
 
 .seg button[aria-selected='true'] {
   background: var(--surface);
-  box-shadow: 0 1px 3px rgba(20, 60, 120, 0.16);
-  color: var(--blue-press);
+  box-shadow: var(--seg-shadow);
+  color: var(--accent-ink);
 }
 
 .tag {
@@ -952,9 +1126,9 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .tag.warn {
-  background: #fff6df;
+  background: var(--warn-bg);
   box-shadow: none;
-  color: #7a4f00;
+  color: var(--warn-ink);
 }
 
 /* 種類のタグには、色の丸を添える（文字の色は変えない） */
@@ -993,7 +1167,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .row:active {
-  background: var(--blue-softer);
+  background: var(--accent-softer);
 }
 
 .row-main {
@@ -1030,8 +1204,8 @@ input[type='date']::-webkit-date-and-time-value {
   margin: 12px 0;
   padding: 12px 6px 12px 16px;
   border-radius: 18px;
-  background: var(--blue);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -1042,7 +1216,7 @@ input[type='date']::-webkit-date-and-time-value {
 
 .notice .icon-btn {
   margin-top: -6px;
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .diary-text {
@@ -1083,7 +1257,7 @@ input[type='date']::-webkit-date-and-time-value {
   margin-top: 10px;
   border: 1.5px dashed var(--line-strong);
   border-radius: 16px;
-  color: var(--blue-press);
+  color: var(--accent-ink);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -1091,7 +1265,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .photo-add:active {
-  background: var(--blue-softer);
+  background: var(--accent-softer);
   transform: scale(0.98);
 }
 
@@ -1103,7 +1277,7 @@ input[type='date']::-webkit-date-and-time-value {
   display: block;
   width: 100%;
   border-radius: 16px;
-  background: var(--blue-softer);
+  background: var(--accent-softer);
   overflow: hidden;
 }
 
@@ -1175,7 +1349,7 @@ input[type='date']::-webkit-date-and-time-value {
   margin-top: 8px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--blue-softer);
+  background: var(--accent-softer);
 }
 
 .book-review p {
@@ -1208,9 +1382,9 @@ input[type='date']::-webkit-date-and-time-value {
 
 .tag.t-start,
 .tag.t-reading {
-  background: var(--blue-soft);
+  background: var(--accent-soft);
   box-shadow: none;
-  color: var(--blue-press);
+  color: var(--accent-ink);
 }
 
 /* 以前の版で入れたページ数（残っている日にだけ出る） */
@@ -1286,9 +1460,9 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .check[aria-checked='true'] svg {
-  background: var(--blue);
-  box-shadow: 0 3px 10px rgba(31, 115, 224, 0.35);
-  stroke: #fff;
+  background: var(--accent);
+  box-shadow: 0 3px 10px rgba(var(--accent-rgb), 0.35);
+  stroke: var(--on-accent);
 }
 
 .check.pop svg {
@@ -1440,8 +1614,8 @@ input[type='date']::-webkit-date-and-time-value {
   justify-content: center;
   gap: 22px;
   padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px calc(env(safe-area-inset-bottom, 0px) + 28px);
-  background: linear-gradient(165deg, #2f80ea 0%, #1f6fdb 50%, #1859ba 100%);
-  color: #fff;
+  background: radial-gradient(120% 72% at 50% 0%, #1c2858 0%, #101838 50%, #0a0f24 100%);
+  color: var(--ink);
   opacity: 0;
   transition: opacity 0.25s ease;
 }
@@ -1453,6 +1627,7 @@ input[type='date']::-webkit-date-and-time-value {
 .timer-top {
   font-size: 17px;
   font-weight: 700;
+  color: var(--ink-2);
 }
 
 .timer-ring {
@@ -1469,13 +1644,13 @@ input[type='date']::-webkit-date-and-time-value {
 
 .ring-track {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.22);
+  stroke: rgba(255, 255, 255, 0.1);
   stroke-width: 10;
 }
 
 .ring-progress {
   fill: none;
-  stroke: #fff;
+  stroke: var(--accent);
   stroke-width: 10;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.25s linear;
@@ -1500,6 +1675,7 @@ input[type='date']::-webkit-date-and-time-value {
 .timer-status {
   min-height: 1.6em;
   font-size: 14px;
+  color: var(--ink-2);
   text-align: center;
 }
 
@@ -1514,16 +1690,17 @@ input[type='date']::-webkit-date-and-time-value {
   flex: 1;
   min-height: 56px;
   border-radius: 18px;
-  background: #fff;
-  color: var(--blue-press);
+  background: rgba(255, 255, 255, 0.13);
+  color: var(--ink);
   font-size: 17px;
   font-weight: 700;
   transition: transform 0.12s;
 }
 
 .timer-btn.ghost {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16);
+  color: var(--ink-2);
 }
 
 .timer-btn:active {
@@ -1539,7 +1716,7 @@ input[type='date']::-webkit-date-and-time-value {
   font-family: var(--font-num);
   font-size: 26px;
   font-weight: 800;
-  color: var(--blue-press);
+  color: var(--accent-ink);
 }
 
 /* ---------------------------------------------------------------- グラフ */
@@ -1585,17 +1762,17 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .chart-svg:focus-visible {
-  outline: 3px solid rgba(31, 115, 224, 0.45);
+  outline: 3px solid rgba(var(--accent-rgb), 0.45);
   border-radius: 8px;
 }
 
 .ch-grid {
-  stroke: #e7ecf3;
+  stroke: var(--chart-grid);
   stroke-width: 1;
 }
 
 .ch-axis {
-  stroke: #c2cad6;
+  stroke: var(--chart-axis);
   stroke-width: 1;
 }
 
@@ -1625,7 +1802,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .ch-bar.on {
-  fill: #1b64be;
+  fill: var(--series-1-on);
 }
 
 .ch-label {
@@ -1635,7 +1812,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .ch-cross {
-  stroke: #9aa7b8;
+  stroke: var(--chart-cross);
   stroke-width: 1;
 }
 
@@ -1650,9 +1827,9 @@ input[type='date']::-webkit-date-and-time-value {
   display: grid;
   padding: 7px 10px;
   border-radius: 10px;
-  background: var(--ink);
+  background: var(--toast-bg);
   box-shadow: 0 6px 16px rgba(16, 36, 68, 0.25);
-  color: #fff;
+  color: var(--toast-ink);
   font-size: 11px;
   line-height: 1.45;
   white-space: nowrap;
@@ -1672,7 +1849,7 @@ input[type='date']::-webkit-date-and-time-value {
 
 .chart-table summary {
   padding: 12px 0;
-  color: var(--blue-press);
+  color: var(--accent-ink);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -1806,7 +1983,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .cal-week .sat {
-  color: var(--blue-press);
+  color: var(--accent-ink);
 }
 
 .cal-cell {
@@ -1821,7 +1998,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .cal-cell:active {
-  background: var(--blue-softer);
+  background: var(--accent-softer);
   transform: scale(0.93);
 }
 
@@ -1846,8 +2023,8 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .cal-cell.today .cal-num {
-  box-shadow: inset 0 0 0 2px var(--blue);
-  color: var(--blue-press);
+  box-shadow: inset 0 0 0 2px var(--accent-line);
+  color: var(--accent-ink);
 }
 
 /* 4つの印は、いつも同じ並び順・同じ位置（色だけに頼らない） */
@@ -1894,7 +2071,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .cal-cell.solo-on.today .cal-num {
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--blue);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-line);
 }
 
 .cal-cell.solo-on.out .cal-num {
@@ -1913,12 +2090,12 @@ input[type='date']::-webkit-date-and-time-value {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(16, 36, 68, 0);
+  background: transparent;
   transition: background 0.22s ease;
 }
 
 .sheet-backdrop.show {
-  background: rgba(16, 36, 68, 0.38);
+  background: var(--scrim);
 }
 
 /* 閉じていくあいだは、タップを受けつけない */
@@ -1933,8 +2110,8 @@ input[type='date']::-webkit-date-and-time-value {
   max-width: 560px;
   max-height: calc(100% - env(safe-area-inset-top, 0px) - 16px);
   border-radius: 26px 26px 0 0;
-  background: var(--surface);
-  box-shadow: 0 -8px 40px rgba(16, 36, 68, 0.18);
+  background: var(--sheet-bg);
+  box-shadow: var(--sheet-shadow);
   transform: translateY(100%);
   transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -1994,7 +2171,7 @@ input[type='date']::-webkit-date-and-time-value {
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--blue-softer);
+  background: var(--accent-softer);
   font-family: var(--font);
   font-size: 14px;
   line-height: 1.7;
@@ -2020,7 +2197,7 @@ input[type='date']::-webkit-date-and-time-value {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--blue-softer);
+  background: var(--accent-softer);
 }
 
 .import-date {
@@ -2084,7 +2261,7 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 .steps li::marker {
-  color: var(--blue-press);
+  color: var(--accent-ink);
   font-weight: 800;
 }
 
@@ -2154,9 +2331,9 @@ input[type='date']::-webkit-date-and-time-value {
   max-width: 100%;
   padding: 12px 18px;
   border-radius: 16px;
-  background: var(--ink);
+  background: var(--toast-bg);
   box-shadow: 0 8px 24px rgba(16, 36, 68, 0.3);
-  color: #fff;
+  color: var(--toast-ink);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.5;
@@ -2174,7 +2351,7 @@ input[type='date']::-webkit-date-and-time-value {
 .toast button {
   flex: none;
   padding: 4px 2px;
-  color: #9cc8ff;
+  color: var(--toast-action);
   font-size: 14px;
   font-weight: 800;
   white-space: nowrap;
@@ -2194,11 +2371,12 @@ input[type='date']::-webkit-date-and-time-value {
   height: var(--tab-h);
   padding: 6px;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--tabbar-bg);
   -webkit-backdrop-filter: saturate(1.6) blur(18px);
   backdrop-filter: saturate(1.6) blur(18px);
-  box-shadow: 0 1px 2px rgba(20, 60, 120, 0.08), 0 10px 30px rgba(20, 60, 120, 0.16);
+  box-shadow: var(--tabbar-shadow);
   transform: translateX(-50%);
+  transition: background-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 #tabbar button {
@@ -2220,8 +2398,8 @@ input[type='date']::-webkit-date-and-time-value {
 }
 
 #tabbar button[aria-selected='true'] {
-  background: var(--blue-soft);
-  color: var(--blue-press);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .tab-icon {

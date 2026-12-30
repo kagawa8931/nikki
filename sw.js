@@ -21,6 +21,7 @@ const ASSETS = [
   'js/format.js',
   'js/library.js',
   'js/nav.js',
+  'js/pager.js',
   'js/photo.js',
   'js/stats.js',
   'js/store.js',

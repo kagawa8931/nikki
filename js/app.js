@@ -1,6 +1,8 @@
 // アプリの入口：データを読み込み、4つのタブを用意して切り替える。
+// タブは下のボタンでも、画面を左右に払っても切り替えられる（動かし方は js/pager.js）。
 
 import { setNavigator } from './nav.js';
+import { createPager } from './pager.js';
 import * as store from './store.js';
 import * as timer from './timer.js';
 import { icon, initEvents, toast } from './ui.js';
@@ -18,31 +20,57 @@ const TABS = [
   ['calendar', 'カレンダー', icon.calendar],
 ];
 const views = { today: todayView, meditation: meditationView, workout: workoutView, calendar: calendarView };
+// 画面ごとの色合い（css/app.css の data-tone）。「今日」と「カレンダー」は同じ昼の空、「瞑想」は静かな夜、「運動」は朝日
+const TONE = { today: 'sky', meditation: 'night', workout: 'sun', calendar: 'sky' };
+const viewEl = (name) => document.getElementById(`view-${name}`);
 
 let active = null;
+let pager = null;
 const scrollPos = {};
 
-function showTab(name, params) {
-  if (!views[name]) name = 'today';
-  const changed = active !== name;
-  if (active && changed) scrollPos[active] = window.scrollY;
-  active = name;
-  for (const key of Object.keys(views)) {
-    document.getElementById(`view-${key}`).classList.toggle('active', key === name);
-  }
+// タブの表示と、全体の色合い（下のタブ・シート・通知、iPhone のいちばん上の帯）を合わせる
+function markTab(name) {
   for (const btn of document.querySelectorAll('#tabbar [data-tab]')) {
     btn.setAttribute('aria-selected', btn.dataset.tab === name ? 'true' : 'false');
   }
-  // 表示中のタブをもう一度押したら、いちばん上へ（「今日」タブなら今日の日付へ）
-  if (!changed && !params && name === 'today') params = { date: today() };
-  views[name].show(params);
-  if (changed) window.scrollTo(0, params ? 0 : scrollPos[name] || 0);
-  else if (!params || name === 'today') window.scrollTo({ top: 0, behavior: 'smooth' });
+  const root = document.documentElement;
+  root.dataset.tone = TONE[name];
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const top = getComputedStyle(root).getPropertyValue('--bg-top').trim();
+  if (meta && top) meta.setAttribute('content', top);
+}
+
+// 切り替えの仕上げ：開く位置（縦の送り）と、アドレスの #
+function settleTab(name, scrollY) {
+  active = name;
+  window.scrollTo(0, scrollY);
   try {
     history.replaceState(null, '', `#${name}`);
   } catch (e) {
     // アドレスを書き換えられなくても支障はない
   }
+}
+
+function showTab(name, params) {
+  if (!pager) return; // 準備が終わる前（データを読み込んでいる最中や、開けなかったとき）は、まだ切り替えない
+  if (!views[name]) name = 'today';
+  pager.flush(); // すべっている最中なら、先に終わらせる
+  if (name === active) {
+    // 表示中のタブをもう一度押したら、いちばん上へ（「今日」タブなら今日の日付へ）
+    if (!params && name === 'today') params = { date: today() };
+    views[name].show(params);
+    if (!params || name === 'today') window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  // ふだんは横にすべらせて切り替える（js/pager.js）
+  if (active && pager.slideTo(name, params)) return;
+  // すべらせないとき（最初の表示、シートが開いているとき、動きを減らす設定のとき）は、その場で切り替える
+  if (active) scrollPos[active] = window.scrollY;
+  for (const key of Object.keys(views)) viewEl(key).classList.toggle('active', key === name);
+  pager.setTone(TONE[name]);
+  markTab(name);
+  views[name].show(params);
+  settleTab(name, params ? 0 : scrollPos[name] || 0);
 }
 
 function buildTabbar() {
@@ -133,7 +161,25 @@ async function boot() {
     );
     return;
   }
-  for (const [name, view] of Object.entries(views)) view.init(document.getElementById(`view-${name}`));
+  for (const [name, view] of Object.entries(views)) {
+    viewEl(name).dataset.tone = TONE[name];
+    view.init(viewEl(name));
+  }
+  pager = createPager({
+    order: TABS.map(([name]) => name),
+    viewOf: viewEl,
+    toneOf: (name) => TONE[name],
+    current: () => active,
+    // 入ってくる画面の中身を描く（このとき、いまの画面はまだ見えている）
+    enter(to, params, from) {
+      scrollPos[from] = window.scrollY;
+      views[to].show(params);
+      return params ? 0 : scrollPos[to] || 0;
+    },
+    select: markTab,
+    done: settleTab,
+    jump: (name) => showTab(name),
+  });
   setNavigator(showTab);
   const initial = location.hash.slice(1);
   showTab(views[initial] ? initial : 'today');

@@ -8,11 +8,15 @@
 - **運動**：筋トレ・ランニング・その他の記録、前回の内容の呼び出し、グラフ、トレーナーとの連携
 - **カレンダー**：日記・瞑想・運動・読書をやった日に色がつきます（読書は、本を読み始めた日と読み終えた日）
 
+4つの画面は、下のタブを押すほか、**画面を左右に払って**行き来できます（「今日」で左へ払うと「瞑想」）。
+色合いは画面ごとに違います：「今日」と「カレンダー」は白と青、「瞑想」は静かな夜の色、「運動」は明るい橙です。
+
 <p>
   <img src="docs/screenshots/01-today.jpg" width="180" alt="今日（日記）の画面" />
   <img src="docs/screenshots/03-meditation.jpg" width="180" alt="瞑想の画面" />
   <img src="docs/screenshots/06-workout-record.jpg" width="180" alt="運動の画面" />
   <img src="docs/screenshots/08-calendar.jpg" width="180" alt="カレンダーの画面" />
+  <img src="docs/screenshots/10-swipe.jpg" width="180" alt="「今日」から「瞑想」へ、左に払っている途中の画面" />
 </p>
 
 （画面写真はサンプルのデータです。ほかの画面は `docs/screenshots/` にあります）
@@ -159,7 +163,8 @@ python3 -m http.server 8765 --bind 127.0.0.1
 ```
 index.html              画面の入れ物
 css/app.css             見た目
-js/app.js               入口（タブの切り替え、更新の確認）
+js/app.js               入口（タブの切り替え、画面ごとの色合い、更新の確認）
+js/pager.js             左右に払って画面を切り替える動き
 js/store.js, db.js      データの保存（IndexedDB）
 js/format.js            トレーナーとやりとりする文章の読み書き
 js/library.js           読書記録アプリから取り込む本の読み取りと、日ごとの引き当て
@@ -171,7 +176,8 @@ js/views/*.js           各画面
 sw.js                   オフライン対応と更新
 manifest.webmanifest    ホーム画面に追加するための設定
 icons/                  アイコン
-tests/run.js            文章の読み書き、集計、読書記録の読み取りのテスト
+tests/run.js            文章の読み書き、集計、読書記録の読み取り、払う動きの判断のテスト
+tests/swipe.html        左右に払う動きを、ブラウザの中で確かめるページ
 docs/screenshots/       画面写真（アプリの動作には使いません）
 ```
 
@@ -191,3 +197,13 @@ Mac に最初から入っている JavaScriptCore で動きます（追加のイ
 ```bash
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc -m tests/run.js
 ```
+
+左右に払う動き（スワイプ）は、ブラウザの中で確かめるページがあります。上の「手元のパソコンで開く」のとおりにサーバーを動かしてから、
+<http://localhost:8765/tests/swipe.html> を開くと、指の動きをまねた合図をアプリに送って、結果を一覧にします（20秒ほどかかります。データは書きかえません）。
+結果は、ページの題名にも「すべて成功：○件成功、0件失敗」のように出ます。
+
+### 画面ごとの色合い
+
+色は `css/app.css` の冒頭に、色合いごとにまとめてあります（`sky`＝昼の空、`night`＝静かな夜、`sun`＝朝日）。
+どの画面をどの色合いにするかは、`js/app.js` の `TONE` で決めています（`index.html` の `<head>` にも、最初の表示のための同じ対応があります）。
+色を変えるときは、文字と地の色の濃さの差（コントラスト比）が足りているかを確かめてください。本文は 4.5 以上、グラフの線や棒は地の色に対して 3 以上が目安です。

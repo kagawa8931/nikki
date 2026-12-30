@@ -5,6 +5,7 @@
 
 import { formatItem, formatReport, parseItem, parseMenu } from '../js/format.js';
 import { booksOn, buildIndex, cleanBook, diffLibrary, parseLibrary, peopleOf, readingDates, spanDays, yearLabel } from '../js/library.js';
+import { axisOf, neighbor, resist, settleMs, shouldCommit, stepOf, velocityOf } from '../js/pager.js';
 import { lastOf, minutesBetween, progressSeries, recentByName, seriesList, streak, weekBuckets, weeklySeries } from '../js/stats.js';
 import { addDays, endOfMonth, fmtClock, fmtDuration, fmtMinutes, fmtNum, fmtPace, startOfWeek, toNumber } from '../js/util.js';
 
@@ -431,6 +432,42 @@ eq(diffLibrary(parsed.books, parseLibrary(JSON.stringify({ books: later })).book
 eq(diffLibrary(parsed.books, parsed.books.map((b) => ({ ...b, updatedAt: b.updatedAt + 1 }))), { added: 0, changed: 0, removed: 0, total: 7 }, '違い 中身が同じなら変更に数えない');
 eq(diffLibrary(parsed.books, parsed.books.map((b) => (b.id === 'b1' ? { ...b, kind: '小説' } : b))), { added: 0, changed: 1, removed: 0, total: 7 }, '違い 種類が変わった');
 eq(diffLibrary(parsed.books.map(({ kind, ...b }) => b), parsed.books), { added: 0, changed: 0, removed: 0, total: 7 }, '違い 種類の項目がない古い写しと、空の種類は同じ');
+
+// ---------------------------------------------------------------- 画面の切り替え（左右に払う動き）
+// 縦に送るのか、横に払うのか
+eq([axisOf(0, 0), axisOf(3, 2), axisOf(9, 9), axisOf(-9, 0)], [null, null, null, null], '払う向き 少ししか動いていないうちは決めない');
+eq([axisOf(-12, 3), axisOf(30, -10), axisOf(12, 0), axisOf(-80, 40)], ['x', 'x', 'x', 'x'], '払う向き 横');
+eq([axisOf(3, 12), axisOf(-12, 12), axisOf(14, 11), axisOf(8, -40), axisOf(0, 10)], ['y', 'y', 'y', 'y', 'y'], '払う向き 縦（ななめは縦として扱い、ページの送りをじゃましない）');
+eq([stepOf(-20), stepOf(20)], [1, -1], '左へ払うと次の画面、右へ払うと前の画面');
+eq([neighbor(0, 1, 4), neighbor(1, 1, 4), neighbor(2, -1, 4), neighbor(3, -1, 4)], [1, 2, 1, 2], 'となりの画面');
+eq([neighbor(0, -1, 4), neighbor(3, 1, 4), neighbor(-1, 1, 4)], [-1, -1, -1], '端の先には回りこまない');
+
+// 指を離したとき、切り替えるかどうか
+eq(shouldCommit({ distance: 120, width: 375, velocity: 0 }), true, '切り替え 幅の3割をこえて動かした');
+eq(shouldCommit({ distance: 100, width: 375, velocity: 0.05 }), false, '切り替え 3割に届かず、ゆっくりなら戻す');
+eq(shouldCommit({ distance: 40, width: 375, velocity: 0.6 }), true, '切り替え すばやく払えば短くてもよい');
+eq(shouldCommit({ distance: 12, width: 375, velocity: 0.9 }), false, '切り替え すばやくても、ほとんど動いていなければ戻す');
+eq(shouldCommit({ distance: 200, width: 375, velocity: -0.5 }), false, '切り替え 大きく動かしても、払い戻したら戻す');
+eq(shouldCommit({ distance: 200, width: 375, velocity: -0.1 }), true, '切り替え 離すときに少し戻った程度なら切り替える');
+eq(shouldCommit({ distance: 120, width: 375 }), true, '切り替え 速さがわからなくても距離で決まる');
+eq([shouldCommit({ distance: 0, width: 375, velocity: 2 }), shouldCommit({ distance: -50, width: 375, velocity: 2 }), shouldCommit({ distance: 100, width: 0, velocity: 2 }), shouldCommit({ distance: NaN, width: 375, velocity: 2 })], [false, false, false, false], '切り替え おかしな値では切り替えない');
+
+// 端の画面で先へ払ったときの手ごたえ：少しだけついてきて、どれだけ引いても限度をこえない
+{
+  const pulled = [10, 50, 150, 400, 4000].map((d) => resist(d));
+  eq(pulled.every((v, i) => v > 0 && v < 56 && v < [10, 50, 150, 400, 4000][i] && (i === 0 || v > pulled[i - 1])), true, '端の手ごたえ 引くほど増えるが、指より小さく、限度もこえない');
+  eq([resist(0), resist(-150) === -resist(150), resist(300, 20) < 20], [0, true, true], '端の手ごたえ 向きと限度');
+}
+
+// すべり終わるまでの時間は、残りの距離に合わせる
+eq([settleMs(0, 375), settleMs(375, 375), settleMs(187.5, 375), settleMs(9999, 375), settleMs(100, 0)], [150, 300, 225, 300, 300], 'すべる時間');
+
+// 離す直前の速さ（px/ミリ秒）
+eq(velocityOf([{ t: 0, x: 300 }, { t: 50, x: 250 }, { t: 100, x: 200 }]), -1, '速さ 左へ払う');
+eq(velocityOf([{ t: 0, x: 0 }, { t: 16, x: 8 }, { t: 32, x: 16 }]), 0.5, '速さ 右へ払う');
+eq(velocityOf([{ t: 0, x: 0 }, { t: 300, x: -200 }, { t: 320, x: -200 }, { t: 340, x: -200 }]), 0, '速さ 止めてから離したら0（その前の動きは数えない）');
+eq(velocityOf([{ t: 0, x: 0 }, { t: 400, x: -100 }, { t: 450, x: -150 }]), -1, '速さ 直近の動きだけを見る');
+eq([velocityOf([]), velocityOf(null), velocityOf([{ t: 0, x: 0 }]), velocityOf([{ t: 5, x: 0 }, { t: 5, x: 30 }])], [0, 0, 0, 0], '速さ 測れないときは0');
 
 log(`\n${pass} 件成功、${fail} 件失敗`);
 if (fail && typeof process !== 'undefined') process.exitCode = 1;
