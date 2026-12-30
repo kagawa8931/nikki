@@ -259,8 +259,8 @@ export function createPager({ order, viewOf, toneOf, current, enter, select, don
     if (root.classList.contains('has-sheet') || root.classList.contains('has-timer')) return false;
     if (x < EDGE || x > width() - EDGE) return false;
     if (!target || !target.closest) return false;
-    // タブや、上に重なっているもの（シート・通知）、グラフ（横になぞって値を読む）の上では切り替えない
-    if (target.closest('#tabbar, #overlay-root, #toast-root, .chart, [data-noswipe]')) return false;
+    // タブや、上に重なっているもの（シート・通知）、data-noswipe を付けた場所の上では切り替えない
+    if (target.closest('#tabbar, #overlay-root, #toast-root, [data-noswipe]')) return false;
     // 文字を入れている最中（キーボードが出ているあいだ）は切り替えない
     const el = document.activeElement;
     if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false;

@@ -36,7 +36,6 @@ const COUNT_LABEL = [
   ['photos', '写真', '枚'],
   ['meditations', '瞑想', '件'],
   ['workouts', '運動', '件'],
-  ['plans', 'メニュー', '日分'],
   ['library', '読書記録', '冊'],
   ['readingLogs', '読んだページ数', '日分'],
 ];
@@ -272,7 +271,7 @@ function openSettings() {
     if (x === 'wipe') {
       const ok = await confirmSheet({
         title: 'すべてのデータを消しますか？',
-        message: '日記・写真・瞑想・運動・メニュー・取り込んだ読書記録がすべて消えます。元には戻せません。',
+        message: '日記・写真・瞑想・運動・取り込んだ読書記録がすべて消えます。元には戻せません。',
         ok: 'すべて消す',
         danger: true,
       });

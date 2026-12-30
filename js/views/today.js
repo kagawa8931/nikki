@@ -7,7 +7,6 @@ import * as store from '../store.js';
 import { confirmSheet, icon, on, openSheet, toast } from '../ui.js';
 import { addDays, debounce, fmtMinutes, html, parseYmd, raw, relDay, today, WEEKDAYS } from '../util.js';
 import { fitReviews, readingCard } from './library.js';
-import { planCard } from './plan.js';
 import { meditationRow, openMeditationSheet, openWorkoutSheet, workoutRow } from './records.js';
 
 const ORIGIN = 'today-input';
@@ -40,7 +39,6 @@ export function init(el) {
       <input type="file" id="photo-input" class="visually-hidden" accept="image/*" data-change="photo-picked" tabindex="-1" aria-hidden="true" />
     </section>
     <section class="card" id="reading-card"></section>
-    <div id="today-plan"></div>
     <section class="card" id="today-med"></section>
     <section class="card" id="today-wo"></section>`.toString();
 
@@ -50,7 +48,6 @@ export function init(el) {
     if (has('diary')) renderDiary();
     if (has('photo')) renderPhoto();
     if (has('library') || has('reading') || has('books')) renderReading();
-    if (has('plans')) renderPlan();
     if (has('meditations')) renderMeditations();
     if (has('workouts')) renderWorkouts();
     if (has('settings')) renderHint();
@@ -79,7 +76,6 @@ export function show(params) {
   else if (following && date !== today()) setDate(today());
   else {
     renderReading();
-    renderPlan();
     renderMeditations();
     renderWorkouts();
   }
@@ -110,7 +106,6 @@ function catchUp() {
   // 見出しなどは「昨日」の表示に直しておく
   renderHead();
   renderReading();
-  renderPlan();
   renderMeditations();
   renderWorkouts();
 }
@@ -129,7 +124,6 @@ function renderAll() {
   renderDiary();
   renderPhoto();
   renderReading();
-  renderPlan();
   renderMeditations();
   renderWorkouts();
 }
@@ -273,11 +267,7 @@ function renderReading() {
   fitReviews(card);
 }
 
-// ---------------------------------------------------------------- その日のメニュー・瞑想・運動
-
-function renderPlan() {
-  $('#today-plan').innerHTML = String(planCard(date));
-}
+// ---------------------------------------------------------------- その日の瞑想・運動
 
 function renderMeditations() {
   const list = store.meditationsOn(date);

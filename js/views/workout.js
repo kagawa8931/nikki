@@ -1,24 +1,22 @@
-// 「運動」タブ：トレーナーとの連携、今日のメニュー、すばやい記録、グラフ。
+// 「運動」タブ：やった種目をすばやく記録して、今日の分を並べる。
+// 上のバーの「トレーナーに送る」で、直近の記録をトレーナー（Claudeのチャット）に送る文章にする。
 
-import { barChart, fmtValue, lineChart, tableView } from '../charts.js';
-import { go } from '../nav.js';
-import { lastOf, progressSeries, recentByName, seriesList, weekBuckets, weeklySeries } from '../stats.js';
+import { shortDetail, unitOf, workoutDetail } from '../exercise.js';
+import { formatReport } from '../format.js';
+import { lastOf, recentByName } from '../stats.js';
 import * as store from '../store.js';
-import { icon, on, toast } from '../ui.js';
-import { debounce, fmtDate, fmtNum, fmtPace, fmtShort, html, parseYmd, raw, today, weekdayOf } from '../util.js';
-import { planCard, upcomingPlanDates } from './plan.js';
-import { kindTabs, readWorkoutForm, refreshNameLists, workoutDetail, workoutFields, workoutRow } from './records.js';
+import { copyText, icon, on, openTextSheet, toast } from '../ui.js';
+import { addDays, fmtNum, fmtShort, html, raw, today } from '../util.js';
+import { kindTabs, readWorkoutForm, refreshNameLists, setUnit, workoutFields, workoutRow } from './records.js';
 
-const WEEKS = 12;
 const OTHER_DEFAULTS = ['ストレッチ', 'ヨガ', 'ウォーキング'];
 const MINUTE_CHIPS = [5, 10, 15, 20, 30];
+const REPORT_DAYS = 7; // トレーナーに送る日数（今日を含む）
 
 let root = null;
 let kind = 'strength';
-let chartKey = null;
 
 const $ = (sel) => root.querySelector(sel);
-const isActive = () => root.classList.contains('active');
 
 export function init(el) {
   root = el;
@@ -26,91 +24,39 @@ export function init(el) {
   root.innerHTML = html`
     <header class="topbar">
       <h1>運動</h1>
+      <button type="button" class="top-action" data-action="trainer-send">${raw(icon.send)}<span>トレーナーに送る</span></button>
       <button type="button" class="icon-btn" data-action="open-settings" aria-label="設定とデータ">${raw(icon.gear)}</button>
     </header>
-    <section class="card trainer-card">
-      <h2 class="card-title"><i class="dot c-plan"></i>トレーナー</h2>
-      <div class="btn-row two">
-        <button type="button" class="btn soft tall" data-action="trainer-send">${raw(icon.send)}<span class="phrase">トレーナーに<wbr />送る</span></button>
-        <button type="button" class="btn soft tall" data-action="trainer-import">${raw(icon.inbox)}<span class="phrase">メニューを<wbr />取り込む</span></button>
-      </div>
-      <button type="button" class="link-btn" data-action="trainer-guide"><span>トレーナーに渡す説明文</span>${raw(icon.chevron)}</button>
-    </section>
-    <div id="wo-plan"></div>
     <section class="card" id="wo-record">
       <h2 class="card-title"><i class="dot c-workout"></i>記録する</h2>
       <div id="wo-kinds"></div>
       <div id="wo-quick"></div>
       <div id="wo-form"></div>
     </section>
-    <section class="card" id="wo-today"></section>
-    <section class="card" id="wo-charts"></section>`.toString();
+    <section class="card" id="wo-today"></section>`.toString();
 
   store.subscribe((topics) => {
     const has = (t) => topics.includes(t) || topics.includes('all');
-    if (has('plans')) renderPlan();
     if (has('workouts')) {
       refreshNameLists();
       renderQuick();
       renderToday();
-      if (isActive()) renderCharts();
     }
     if (has('all')) renderForm();
-    if (has('settings') && isActive()) renderCharts();
   });
-  window.addEventListener(
-    'resize',
-    debounce(() => {
-      if (isActive()) drawCharts();
-    }, 200)
-  );
 
   refreshNameLists();
-  renderPlan();
   renderForm();
   renderToday();
 }
 
 export function show() {
-  renderPlan();
   renderToday();
-  renderCharts(); // グラフは幅を測るので、見えているときに描く
 }
 
-export const onDayChange = () => {
-  renderPlan();
-  renderToday();
-};
-
-// ---------------------------------------------------------------- メニュー
-
-function renderPlan() {
-  const upcoming = upcomingPlanDates();
-  $('#wo-plan').innerHTML = html`
-    ${planCard(today())}
-    ${upcoming.length
-      ? html`<div class="upcoming">
-          <span class="hint">この先のメニュー</span>
-          ${upcoming.map(
-            (d) => html`<button type="button" class="chip" data-action="wo-open-day" data-date="${d}">${fmtShort(d)}(${weekdayOf(d)})・${store.planOn(d).items.length}項目</button>`
-          )}
-        </div>`
-      : ''}`.toString();
-}
-
-on('wo-open-day', (btn) => go('today', { date: btn.dataset.date }));
+export const onDayChange = () => renderToday();
 
 // ---------------------------------------------------------------- すばやく記録する
-
-function shortDetail(w) {
-  if (w.kind === 'strength') {
-    const parts = [];
-    if (w.weightKg != null) parts.push(`${fmtNum(w.weightKg)}kg`);
-    if (w.reps != null) parts.push(`${w.reps}×${w.sets || 1}`);
-    return parts.join(' ');
-  }
-  return workoutDetail(w);
-}
 
 // 前回の内容を呼び出すチップ（入力欄には触らないので、入力中でも安全に描き直せる）
 function renderQuick() {
@@ -163,7 +109,9 @@ function fillForm(w) {
   if (w.kind === 'strength') {
     setField('name', w.name);
     setField('weight', w.weightKg != null ? fmtNum(w.weightKg) : '');
-    setField('reps', w.reps);
+    setUnit(formEl(), unitOf(w)); // プランクのように秒数で記録した種目は、秒数の欄にして戻す
+    delete formEl().dataset.unitPicked; // 呼び出した内容の数え方に合わせ直したので、前に自分で選んだ分は忘れる
+    setField('count', w.holdSec != null ? w.holdSec : w.reps);
     setField('sets', w.sets);
     const hint = formEl().querySelector('[data-last]');
     if (hint) hint.textContent = `前回 ${fmtShort(w.date)}：${workoutDetail(w)}`;
@@ -230,114 +178,26 @@ on('wo-save', async (form) => {
   }
 });
 
-// ---------------------------------------------------------------- 今日の記録
+// ---------------------------------------------------------------- 今日やった種目
 
 function renderToday() {
   const list = store.workoutsOn(today());
   $('#wo-today').innerHTML = html`
-    <h2 class="card-title">今日の記録${list.length ? html`<span class="title-meta">${list.length}件</span>` : ''}</h2>
+    <h2 class="card-title">今日やった種目${list.length ? html`<span class="title-meta">${list.length}件</span>` : ''}</h2>
     ${list.length ? html`<ul class="list">${list.map((w) => workoutRow(w))}</ul>` : html`<p class="empty">まだ記録がありません</p>`}`.toString();
 }
 
-// ---------------------------------------------------------------- グラフ
+// ---------------------------------------------------------------- トレーナーに送る
 
-function renderCharts() {
-  const list = seriesList(store.state.workouts);
-  const box = $('#wo-charts');
-  if (!list.length) {
-    box.innerHTML = html`
-      <h2 class="card-title">グラフ</h2>
-      <p class="empty">記録がたまると、種目ごとの変化と週ごとの合計がここに出ます</p>`.toString();
-    return;
-  }
-  if (!chartKey || !list.some((s) => s.key === chartKey)) chartKey = list[0].key;
-  const group = (label, k) => {
-    const items = list.filter((s) => s.kind === k);
-    if (!items.length) return '';
-    return html`<optgroup label="${label}">
-      ${items.map((s) => html`<option value="${s.key}" ${s.key === chartKey ? raw('selected') : ''}>${s.name}</option>`)}
-    </optgroup>`;
-  };
-  box.innerHTML = html`
-    <h2 class="card-title">グラフ</h2>
-    <select class="input" data-change="chart-key" aria-label="グラフにする種目">
-      ${group('筋トレ', 'strength')} ${group('ランニング', 'run')} ${group('その他', 'other')}
-    </select>
-    <figure class="chart">
-      <figcaption id="chart-a-cap"></figcaption>
-      <div class="chart-box" id="chart-a"></div>
-    </figure>
-    <figure class="chart">
-      <figcaption id="chart-b-cap"></figcaption>
-      <div class="chart-box" id="chart-b"></div>
-    </figure>`.toString();
-  drawCharts();
-}
-
-on('chart-key', (select) => {
-  chartKey = select.value;
-  drawCharts();
+on('trainer-send', async () => {
+  const to = today();
+  const from = addDays(to, -(REPORT_DAYS - 1));
+  const text = formatReport({ from, to, workouts: store.state.workouts, meditations: store.state.meditations });
+  const copied = await copyText(text);
+  openTextSheet({
+    title: 'トレーナーに送る',
+    hint: `直近${REPORT_DAYS}日の運動と瞑想です。トレーナー（Claudeのチャット）に貼り付けて送ってください。`,
+    text,
+    copied,
+  });
 });
-
-const dayNumber = (s) => Math.round(parseYmd(s).getTime() / 86400000);
-
-function drawCharts() {
-  const boxA = $('#chart-a');
-  const boxB = $('#chart-b');
-  if (!boxA || !boxB || !chartKey) return;
-  const ws = store.state.workouts;
-  const series = seriesList(ws).find((s) => s.key === chartKey);
-  if (!series) return;
-
-  // 種目ごとの変化
-  const prog = progressSeries(ws, chartKey);
-  $('#chart-a-cap').textContent = `${series.name}の${prog.measure}（${prog.unit}）`;
-  if (prog.points.length) {
-    const points = prog.points.map((p) => ({
-      x: dayNumber(p.date),
-      value: p.value,
-      label: `${fmtShort(p.date)}(${weekdayOf(p.date)})`,
-      extra: p.pace ? `ペース ${fmtPace(p.pace)}/km` : p.extra || '',
-    }));
-    const first = prog.points[0];
-    const last = prog.points[prog.points.length - 1];
-    const xLabels = [{ x: dayNumber(first.date), text: fmtShort(first.date) }];
-    if (last.date !== first.date) xLabels.push({ x: dayNumber(last.date), text: fmtShort(last.date) });
-    lineChart(boxA, {
-      points,
-      unit: prog.unit,
-      xLabels,
-      describe: `${series.name}の${prog.measure}の変化。最新は${fmtValue(last.value)}${prog.unit}`,
-    });
-    tableView(boxA, {
-      head: ['日付', `${prog.measure}（${prog.unit}）`, ''],
-      rows: prog.points
-        .slice()
-        .reverse()
-        .map((p) => [fmtDate(p.date, { year: true }), fmtValue(p.value), p.pace ? `${fmtPace(p.pace)}/km` : p.extra || '']),
-    });
-  } else {
-    boxA.innerHTML = '<p class="empty">まだ数値の記録がありません</p>';
-  }
-
-  // 週ごとの合計
-  const buckets = weekBuckets(today(), WEEKS, store.state.settings.weekStart);
-  const weekly = weeklySeries(ws, chartKey, buckets);
-  $('#chart-b-cap').innerHTML = html`<span class="phrase">週ごとの合計：<wbr />${weekly.measure}</span>
-    <strong>今週 ${fmtValue(weekly.values[weekly.values.length - 1])}${weekly.unit}</strong>`.toString();
-  barChart(boxB, {
-    bars: buckets.map((b, i) => ({
-      value: weekly.values[i],
-      tick: (buckets.length - 1 - i) % 3 === 0 ? fmtShort(b.start) : '',
-      label: `${fmtShort(b.start)}〜${fmtShort(b.end)}の週`,
-    })),
-    unit: weekly.unit,
-    describe: `${series.name}の週ごとの合計。今週は${fmtValue(weekly.values[weekly.values.length - 1])}${weekly.unit}`,
-  });
-  tableView(boxB, {
-    head: ['週', `合計（${weekly.unit}）`],
-    rows: buckets
-      .map((b, i) => [`${fmtShort(b.start)}〜${fmtShort(b.end)}`, fmtValue(weekly.values[i])])
-      .reverse(),
-  });
-}

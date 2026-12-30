@@ -1,39 +1,15 @@
 // 運動と瞑想の記録について、「1行の見せ方」「入力欄」「編集シート」をまとめたもの。
 // 今日・瞑想・運動のどの画面からも同じものを使う。
 
+import { COUNT_UNITS, KINDS, unitForName, unitOf, workoutDetail, workoutFromInput } from '../exercise.js';
 import * as store from '../store.js';
 import { lastOf, recentByName } from '../stats.js';
 import { icon, on, openSheet, toast } from '../ui.js';
-import { fmtDate, fmtDuration, fmtNum, fmtPace, fmtShort, html, pad2, paceOf, raw, relDay, today, toNumber } from '../util.js';
-
-export const KINDS = [
-  ['strength', '筋トレ'],
-  ['run', 'ランニング'],
-  ['other', 'その他'],
-];
+import { fmtDate, fmtNum, fmtPace, fmtShort, html, pad2, paceOf, raw, relDay, today, toNumber } from '../util.js';
 
 const field = (form, name) => form.elements.namedItem(name);
 
 // ---------------------------------------------------------------- 1行の見せ方
-
-export function workoutDetail(w) {
-  if (w.kind === 'strength') {
-    const parts = [];
-    if (w.weightKg != null) parts.push(`${fmtNum(w.weightKg)}kg`);
-    if (w.reps != null) parts.push(`${w.reps}回`);
-    if (w.sets != null) parts.push(`${w.sets}セット`);
-    return parts.join(' × ');
-  }
-  if (w.kind === 'run') {
-    const parts = [];
-    if (w.distanceKm != null) parts.push(`${fmtNum(w.distanceKm)}km`);
-    if (w.durationSec) parts.push(fmtDuration(w.durationSec));
-    const pace = paceOf(w.distanceKm, w.durationSec);
-    if (pace) parts.push(`${fmtPace(pace)}/km`);
-    return parts.join('・');
-  }
-  return w.durationSec ? fmtDuration(w.durationSec) : '';
-}
 
 export function workoutRow(w) {
   const sub = [workoutDetail(w), w.note].filter(Boolean).join('・');
@@ -83,6 +59,44 @@ function stepper(name, label, unit, step, value, start, mode = 'numeric') {
   </div>`;
 }
 
+// 筋トレの「回数」の欄。プランクのように秒数で数える種目のために、見出しのところで「秒数」に切り替えられる。
+// どちらで数えているかは、見えない欄 unit（reps / sec）に入れておく
+function countStepper(v) {
+  const unit = unitOf(v);
+  const u = COUNT_UNITS[unit];
+  const value = unit === 'sec' ? v.holdSec : v.reps;
+  return html`<div class="stepper" data-count>
+    <div class="unit-seg" role="radiogroup" aria-label="回数で数えるか、秒数で数えるか">
+      ${Object.entries(COUNT_UNITS).map(
+        ([key, c]) => html`<button type="button" role="radio" aria-checked="${key === unit ? 'true' : 'false'}" data-action="wo-unit" data-unit="${key}">${c.label}</button>`
+      )}
+    </div>
+    <input class="input num" name="count" inputmode="numeric" value="${value != null ? fmtNum(value) : ''}" placeholder="–" autocomplete="off" aria-label="${u.label}" />
+    <div class="stepper-btns">
+      <button type="button" data-action="step" data-name="count" data-step="${-u.step}" data-start="${u.start}" aria-label="${u.label}を減らす">−</button>
+      <button type="button" data-action="step" data-name="count" data-step="${u.step}" data-start="${u.start}" aria-label="${u.label}を増やす">＋</button>
+    </div>
+    <input type="hidden" name="unit" value="${unit}" />
+  </div>`;
+}
+
+// 回数と秒数を切り替える（入っている数はそのまま残す）
+export function setUnit(form, unit) {
+  const box = form.querySelector('[data-count]');
+  if (!box) return;
+  const key = unit === 'sec' ? 'sec' : 'reps';
+  const u = COUNT_UNITS[key];
+  field(form, 'unit').value = key;
+  for (const b of box.querySelectorAll('[data-unit]')) b.setAttribute('aria-checked', b.dataset.unit === key ? 'true' : 'false');
+  field(form, 'count').setAttribute('aria-label', u.label);
+  const [minus, plus] = box.querySelectorAll('.stepper-btns button');
+  minus.dataset.step = String(-u.step);
+  plus.dataset.step = String(u.step);
+  minus.dataset.start = plus.dataset.start = String(u.start);
+  minus.setAttribute('aria-label', `${u.label}を減らす`);
+  plus.setAttribute('aria-label', `${u.label}を増やす`);
+}
+
 function paceText(km, sec) {
   const pace = paceOf(km, sec);
   return pace ? `ペース ${fmtPace(pace)}/km` : 'ペース –';
@@ -96,7 +110,7 @@ export function workoutFields(kind, v = {}) {
         <input class="input" name="name" value="${v.name || ''}" placeholder="例：スクワット" list="strength-names" autocomplete="off" enterkeyhint="done" data-enter="blur" data-input="wo-name" />
       </label>
       <div class="steppers">
-        ${stepper('weight', '重さ', 'kg', 2.5, v.weightKg, 20, 'decimal')} ${stepper('reps', '回数', '回', 1, v.reps, 10)} ${stepper('sets', 'セット', '', 1, v.sets, 3)}
+        ${stepper('weight', '重さ', 'kg', 2.5, v.weightKg, 20, 'decimal')} ${countStepper(v)} ${stepper('sets', 'セット', '', 1, v.sets, 3)}
       </div>
       <p class="last-hint" data-last></p>`;
   }
@@ -133,25 +147,13 @@ export function workoutFields(kind, v = {}) {
 
 // 入力欄の中身を読む。足りないところがあれば { error, focus } を返す
 export function readWorkoutForm(form, kind) {
-  if (kind === 'strength') {
-    const name = field(form, 'name').value.trim();
-    if (!name) return { error: '種目を入力してください', focus: field(form, 'name') };
-    const weightKg = toNumber(field(form, 'weight').value);
-    const reps = toNumber(field(form, 'reps').value);
-    const sets = toNumber(field(form, 'sets').value);
-    if (!reps && !weightKg) return { error: '回数を入力してください', focus: field(form, 'reps') };
-    return { data: { kind, name, weightKg: weightKg || null, reps: reps || null, sets: sets || (reps ? 1 : null) } };
+  const v = {};
+  for (const name of ['name', 'weight', 'count', 'unit', 'sets', 'km', 'min', 'sec']) {
+    const f = field(form, name);
+    if (f) v[name] = f.value;
   }
-  if (kind === 'run') {
-    const km = toNumber(field(form, 'km').value);
-    const sec = Math.round((toNumber(field(form, 'min').value) || 0) * 60 + (toNumber(field(form, 'sec').value) || 0));
-    if (!km && !sec) return { error: '距離か時間を入力してください', focus: field(form, 'km') };
-    return { data: { kind, name: 'ランニング', distanceKm: km || null, durationSec: sec || null } };
-  }
-  const name = field(form, 'name').value.trim();
-  if (!name) return { error: '種類を入力してください', focus: field(form, 'name') };
-  const min = toNumber(field(form, 'min').value);
-  return { data: { kind: 'other', name, durationSec: min ? Math.round(min * 60) : null } };
+  const res = workoutFromInput(kind, v);
+  return res.error ? { error: res.error, focus: field(form, res.field) } : res;
 }
 
 export function kindTabs(current, action) {
@@ -194,25 +196,37 @@ on('step', (btn) => {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 });
 
-// 種目名が前に記録したものと同じなら、前回の内容を入れる（数値がまだ空のときだけ）
+// 「回数｜秒数」の切り替え
+on('wo-unit', (btn) => {
+  const form = btn.closest('form');
+  if (!form) return;
+  setUnit(form, btn.dataset.unit);
+  form.dataset.unitPicked = btn.dataset.unit; // 自分で選んだあとは、種目名からの見当づけで勝手に変えない
+});
+
+// 種目名が前に記録したものと同じなら、前回の内容を入れる（数値がまだ空のときだけ）。
+// 数え方（回数か秒数か）も種目名に合わせる（「プランク」なら秒数。決め方は exercise.js の unitForName）
 on('wo-name', (input) => {
   const form = input.closest('form');
   const hint = form.querySelector('[data-last]');
   const name = input.value.trim();
   const last = name ? lastOf(store.state.workouts, 'strength', name) : null;
-  const names = ['weight', 'reps', 'sets'];
+  const names = ['weight', 'count', 'sets'];
   const cur = names.map((n) => field(form, n).value);
   // 空か、種目名に合わせて自動で入れた値のまま（自分で直していない）なら、いまの種目名に合わせ直す。
   // 入力の途中で別の種目名と一致したときの値が、そのまま残らないようにするため
-  if (cur.every((v) => !v) || form.dataset.autofill === cur.join('|')) {
-    const next = last
-      ? [last.weightKg != null ? fmtNum(last.weightKg) : '', last.reps != null ? String(last.reps) : '', last.sets != null ? String(last.sets) : '']
-      : ['', '', ''];
+  const refilled = cur.every((v) => !v) || form.dataset.autofill === cur.join('|');
+  if (refilled) {
+    const count = last ? (last.holdSec != null ? last.holdSec : last.reps) : null;
+    const next = last ? [last.weightKg != null ? fmtNum(last.weightKg) : '', count != null ? String(count) : '', last.sets != null ? String(last.sets) : ''] : ['', '', ''];
     names.forEach((n, i) => {
       field(form, n).value = next[i];
     });
     form.dataset.autofill = next.join('|');
   }
+  // 数値を先に入れてから種目名を入れたときも、数え方は種目名に合わせる（数値はそのまま）
+  const unit = unitForName(name, { last, picked: form.dataset.unitPicked, refilled });
+  if (unit) setUnit(form, unit);
   if (hint) hint.textContent = last ? `前回 ${fmtShort(last.date)}：${workoutDetail(last)}` : '';
 });
 
@@ -228,11 +242,11 @@ on('wo-pace', (input) => {
 
 // ---------------------------------------------------------------- 編集シート
 
-export function openWorkoutSheet({ id, date, kind, preset, planRef } = {}) {
+export function openWorkoutSheet({ id, date, kind } = {}) {
   const editing = id ? store.state.workouts.find((w) => w.id === id) : null;
   if (id && !editing) return;
-  const fixedKind = !!(editing || preset);
-  const base = editing || preset || {};
+  const fixedKind = !!editing; // 記録したあとで種類は変えられない（項目がちがうため）
+  const base = editing || {};
   let k = base.kind || kind || store.state.settings.workoutKind || 'strength';
   const day = editing ? editing.date : date || today();
   const sheet = openSheet({ title: editing ? '記録を編集' : '運動を記録' });
@@ -255,6 +269,8 @@ export function openWorkoutSheet({ id, date, kind, preset, planRef } = {}) {
           <button class="btn primary grow">${editing ? '保存する' : '記録する'}</button>
         </div>
       </form>`.toString();
+    // 記録の編集では、種目名を直しただけで数え方（回数・秒数）が変わらないようにする（切り替えを押せば変えられる）
+    if (editing && k === 'strength') sheet.body.querySelector('form').dataset.unitPicked = unitOf(editing);
   };
   draw(base);
 
@@ -284,11 +300,11 @@ export function openWorkoutSheet({ id, date, kind, preset, planRef } = {}) {
       return;
     }
     const data = { ...res.data, date: field(form, 'date').value || day, note: field(form, 'note').value };
-    if (k === 'run' && base.name) data.name = base.name;
+    if (k === 'run' && base.name) data.name = base.name; // 「ジョギング」のように、ランニング以外の名前で入っている記録は名前を残す
     saving = true;
     try {
       if (editing) await store.updateWorkout(editing.id, data);
-      else await store.addWorkout(data, { planRef });
+      else await store.addWorkout(data);
     } catch (err) {
       saving = false; // 失敗したときは、もう一度押せるようにする
       throw err;
@@ -299,7 +315,7 @@ export function openWorkoutSheet({ id, date, kind, preset, planRef } = {}) {
   return sheet;
 }
 
-export function openMeditationSheet({ id, date, minutes, planRef } = {}) {
+export function openMeditationSheet({ id, date } = {}) {
   const editing = id ? store.state.meditations.find((m) => m.id === id) : null;
   if (id && !editing) return;
   const day = editing ? editing.date : date || today();
@@ -309,7 +325,7 @@ export function openMeditationSheet({ id, date, minutes, planRef } = {}) {
       <form novalidate>
         <label class="field">
           <span>時間</span>
-          <span class="with-unit"><input class="input num" name="minutes" inputmode="numeric" value="${editing ? editing.minutes : minutes || ''}" placeholder="10" autocomplete="off" /><span class="unit">分</span></span>
+          <span class="with-unit"><input class="input num" name="minutes" inputmode="numeric" value="${editing ? editing.minutes : ''}" placeholder="10" autocomplete="off" /><span class="unit">分</span></span>
         </label>
         <label class="field">
           <span>日付</span>
@@ -348,7 +364,7 @@ export function openMeditationSheet({ id, date, minutes, planRef } = {}) {
     saving = true;
     try {
       if (editing) await store.updateMeditation(editing.id, data);
-      else await store.addMeditation(data, { planRef });
+      else await store.addMeditation(data);
     } catch (err) {
       saving = false;
       throw err;

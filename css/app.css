@@ -66,13 +66,6 @@
   --toast-ink: #ffffff;
   --toast-action: #9cc8ff;
 
-  /* グラフ */
-  --series-1: #257de0; /* 線と棒 */
-  --series-1-on: #1b64be; /* ふれている棒 */
-  --chart-grid: #e7ecf3;
-  --chart-axis: #c2cad6;
-  --chart-cross: #9aa7b8;
-
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2357677f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
 }
 
@@ -116,12 +109,6 @@ html.has-timer #overlay-root {
   --toast-bg: #2d3a68;
   --toast-ink: #f3f6fc;
   --toast-action: #b7cdff;
-
-  --series-1: #9dbcff;
-  --series-1-on: #c9d9ff;
-  --chart-grid: #27325a;
-  --chart-axis: #3a4772;
-  --chart-cross: #8591ad;
 
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9b4cd' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
 
@@ -169,12 +156,6 @@ html.has-timer #overlay-root {
   --toast-bg: #2b1f17;
   --toast-ink: #ffffff;
   --toast-action: #ffc59a;
-
-  --series-1: #e8590c;
-  --series-1-on: #b04700;
-  --chart-grid: #f3e9df;
-  --chart-axis: #dccbbb;
-  --chart-cross: #b3a08f;
 
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f5d50' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
 }
@@ -395,6 +376,35 @@ html.sliding #views {
   transform: scale(0.9);
 }
 
+/* 上のバーに置く、文字つきのボタン（運動の「トレーナーに送る」）。歯車のすぐ左に寄せる */
+.top-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-left: auto;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.top-action:active {
+  background: var(--accent-soft-press);
+  transform: scale(0.96);
+}
+
+.top-action svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
 /* 今日タブの日付 */
 .day-nav {
   display: flex;
@@ -506,12 +516,6 @@ html.sliding #views {
   --c: var(--c-reading);
 }
 
-/* メニュー（予定）は、日記の青い丸と区別できるよう輪にする */
-.dot.c-plan {
-  background: none;
-  box-shadow: inset 0 0 0 3px var(--accent-line);
-}
-
 .card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -524,13 +528,6 @@ html.sliding #views {
   padding: 0 14px;
   border-radius: 14px;
   font-size: 14px;
-}
-
-.card-foot {
-  display: grid;
-  justify-items: start;
-  gap: 2px;
-  margin-top: 8px;
 }
 
 .empty {
@@ -548,12 +545,6 @@ html.sliding #views {
 .hint.center {
   margin-top: 8px;
   text-align: center;
-}
-
-/* 文節の切れ目（<wbr>）でだけ折り返す。入りきらないときは途中でも折る */
-.phrase {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
 }
 
 /* 改行をそのまま見せる（使用量とバージョンの行） */
@@ -639,14 +630,6 @@ html.sliding #views {
   color: var(--danger);
 }
 
-.btn.small {
-  flex: none;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 12px;
-  font-size: 14px;
-}
-
 .btn.block {
   display: flex;
   width: 100%;
@@ -655,14 +638,6 @@ html.sliding #views {
 
 .btn.grow {
   flex: 1;
-}
-
-.btn.tall {
-  flex-direction: column;
-  gap: 6px;
-  min-height: 86px;
-  padding: 12px 6px;
-  font-size: 14px;
 }
 
 .btn:disabled {
@@ -794,13 +769,6 @@ textarea.input {
   text-align: center;
 }
 
-.input.inline {
-  display: inline-block;
-  width: auto;
-  min-height: 40px;
-  padding: 6px 10px;
-}
-
 input[type='date'].input {
   text-align: left;
 }
@@ -855,10 +823,10 @@ input[type='date']::-webkit-date-and-time-value {
   color: var(--ink-2);
 }
 
-/* ＋／− つきの入力（重さ・回数・セット） */
+/* ＋／− つきの入力（重さ・回数か秒数・セット）。まん中は「回数｜秒数」の切り替えが入るので、少し広くする */
 .steppers {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: 1fr 1.24fr 1fr;
   gap: 10px;
   margin-top: 12px;
 }
@@ -869,7 +837,12 @@ input[type='date']::-webkit-date-and-time-value {
   min-width: 0;
 }
 
+/* 見出しの段は、切り替えのある まん中の列と高さをそろえる */
 .stepper-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
   font-size: 13px;
   font-weight: 600;
   color: var(--ink-2);
@@ -880,6 +853,46 @@ input[type='date']::-webkit-date-and-time-value {
   margin-left: 3px;
   font-size: 12px;
   font-weight: 500;
+}
+
+/* 「回数｜秒数」の切り替え（プランクのように、秒数で数える種目のため） */
+.unit-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+}
+
+.unit-seg button {
+  position: relative;
+  min-width: 0;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, transform 0.1s;
+}
+
+/* 見た目は小さいままで、指で押せる範囲だけ上下に広げる */
+.unit-seg button::after {
+  content: '';
+  position: absolute;
+  inset: -9px -1px -5px;
+}
+
+.unit-seg button:active {
+  transform: scale(0.94);
+}
+
+.unit-seg button[aria-checked='true'] {
+  background: var(--surface);
+  box-shadow: var(--seg-shadow);
+  color: var(--accent-ink);
 }
 
 .stepper-btns {
@@ -1125,28 +1138,9 @@ input[type='date']::-webkit-date-and-time-value {
   white-space: nowrap;
 }
 
-.tag.warn {
-  background: var(--warn-bg);
-  box-shadow: none;
-  color: var(--warn-ink);
-}
-
-/* 種類のタグには、色の丸を添える（文字の色は変えない） */
-.tag[class*='k-']::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  margin-right: 5px;
-  border-radius: 50%;
-  background: var(--c-workout);
-}
-
-.tag.k-meditation::before {
-  background: var(--c-meditation);
-}
-
-.tag.k-note::before {
-  background: var(--ink-3);
+/* 運動：まだ記録がないときに、呼び出しチップの場所に出す案内 */
+#wo-quick > .hint {
+  margin-top: 10px;
 }
 
 /* ---------------------------------------------------------------- 記録の一覧 */
@@ -1418,116 +1412,6 @@ input[type='date']::-webkit-date-and-time-value {
   margin: -4px -4px -4px 0;
 }
 
-/* ---------------------------------------------------------------- メニューのチェックリスト */
-
-.checklist {
-  display: grid;
-}
-
-.check-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.check-item + .check-item {
-  border-top: 1px solid var(--line);
-}
-
-.check {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 48px;
-  margin-left: -6px;
-}
-
-.check svg {
-  width: 30px;
-  height: 30px;
-  padding: 6px;
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--line-strong);
-  stroke: transparent;
-  stroke-width: 2.6;
-  transition: background 0.18s, box-shadow 0.18s, transform 0.12s;
-}
-
-.check:active svg {
-  transform: scale(0.86);
-}
-
-.check[aria-checked='true'] svg {
-  background: var(--accent);
-  box-shadow: 0 3px 10px rgba(var(--accent-rgb), 0.35);
-  stroke: var(--on-accent);
-}
-
-.check.pop svg {
-  animation: pop 0.32s ease;
-}
-
-@keyframes pop {
-  0% {
-    transform: scale(0.7);
-  }
-  60% {
-    transform: scale(1.18);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.check-text {
-  flex: 1;
-  display: grid;
-  min-width: 0;
-  padding: 10px 0;
-  text-align: left;
-}
-
-.check-main {
-  font-size: 16px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.check-sub {
-  font-size: 13px;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-
-.check-item.done .check-main {
-  color: var(--ink-3);
-  text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
-}
-
-.trainer-card > .link-btn {
-  margin-top: 6px;
-}
-
-#wo-quick > .hint {
-  margin-top: 10px;
-}
-
-.plan-card.all-done .title-meta {
-  color: var(--good);
-  font-weight: 800;
-}
-
-.upcoming {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 4px 4px 12px;
-}
-
 /* ---------------------------------------------------------------- 瞑想 */
 
 .stats {
@@ -1717,171 +1601,6 @@ input[type='date']::-webkit-date-and-time-value {
   font-size: 26px;
   font-weight: 800;
   color: var(--accent-ink);
-}
-
-/* ---------------------------------------------------------------- グラフ */
-
-.chart {
-  margin-top: 18px;
-  touch-action: pan-y;
-}
-
-.chart figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
-  margin-bottom: 4px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-2);
-}
-
-/* 見出しの横に出す「今週の値」 */
-.chart figcaption strong {
-  margin-left: auto;
-  color: var(--ink);
-  font-family: var(--font-num);
-  font-size: 16px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.chart-box {
-  position: relative;
-}
-
-.chart-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  outline: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.chart-svg:focus-visible {
-  outline: 3px solid rgba(var(--accent-rgb), 0.45);
-  border-radius: 8px;
-}
-
-.ch-grid {
-  stroke: var(--chart-grid);
-  stroke-width: 1;
-}
-
-.ch-axis {
-  stroke: var(--chart-axis);
-  stroke-width: 1;
-}
-
-.ch-tick {
-  fill: var(--ink-2);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ch-line {
-  fill: none;
-  stroke: var(--series-1);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-}
-
-.ch-dot {
-  fill: var(--series-1);
-  stroke: var(--surface);
-  stroke-width: 2;
-}
-
-.ch-bar {
-  fill: var(--series-1);
-  transition: fill 0.12s;
-}
-
-.ch-bar.on {
-  fill: var(--series-1-on);
-}
-
-.ch-label {
-  fill: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.ch-cross {
-  stroke: var(--chart-cross);
-  stroke-width: 1;
-}
-
-.ch-hit {
-  fill: transparent;
-  cursor: crosshair;
-}
-
-.chart-tip {
-  position: absolute;
-  z-index: 2;
-  display: grid;
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: var(--toast-bg);
-  box-shadow: 0 6px 16px rgba(16, 36, 68, 0.25);
-  color: var(--toast-ink);
-  font-size: 11px;
-  line-height: 1.45;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.chart-tip strong {
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.chart-tip span,
-.chart-tip small {
-  font-size: 11px;
-  opacity: 0.86;
-}
-
-.chart-table summary {
-  padding: 12px 0;
-  color: var(--accent-ink);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.chart-table table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.chart-table th,
-.chart-table td {
-  padding: 7px 6px;
-  border-top: 1px solid var(--line);
-  text-align: left;
-}
-
-.chart-table th {
-  color: var(--ink-2);
-  font-weight: 600;
-}
-
-.chart-table th:nth-child(2),
-.chart-table td:nth-child(2) {
-  text-align: right;
-}
-
-.chart-table td:nth-child(3) {
-  color: var(--ink-2);
-  text-align: right;
 }
 
 /* ---------------------------------------------------------------- カレンダー */
@@ -2187,67 +1906,9 @@ input[type='date']::-webkit-date-and-time-value {
   padding-right: 12px;
 }
 
-/* メニューの取り込み */
+/* 貼り付ける欄 */
 .sheet-body textarea.input {
   margin-top: 10px;
-}
-
-.import-block {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--accent-softer);
-}
-
-.import-date {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-}
-
-.import-items {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.import-items li {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-/* 「30秒 x 2・左右」のような内訳や補足 */
-.import-sub {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-/* 読み飛ばした行。何を飛ばしたかを見て、必要なら貼り付けた文章を直せるようにする */
-.import-skipped {
-  margin-top: 10px;
-}
-
-.import-skipped ul {
-  display: grid;
-  gap: 2px;
-  margin-top: 4px;
-  padding-left: 10px;
-  border-left: 3px solid var(--line);
-}
-
-.import-skipped li {
-  font-size: 12.5px;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
 }
 
 /* 読書記録の取り込み */

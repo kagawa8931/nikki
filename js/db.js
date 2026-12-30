@@ -11,7 +11,7 @@ export const STORES = {
   photos: 'date', // その日の写真（1日1枚）
   meditations: 'id', // 瞑想の記録
   workouts: 'id', // 運動の記録
-  plans: 'date', // トレーナーのメニュー（1日1件）
+  plans: 'date', // 以前の版で取り込んだトレーナーのメニュー（いまは画面に出さない。バックアップで持ち運ぶだけ）
   books: 'id', // 以前の版で登録した本
   readingLogs: 'id', // 以前の版で入れた、読んだページ数（日付と本にひもづく）
   meta: 'key', // 設定、読書記録アプリから取り込んだ本

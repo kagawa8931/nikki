@@ -212,7 +212,7 @@
         await sleep(60);
         eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '画面の右端から始めた動きも、ゆずる');
 
-        // グラフと、横に送れる列（確認用の箱を一時的に置く）
+        // 横に送れる列と、払っても切り替えない印（data-noswipe）を付けた場所（確認用の箱を一時的に置く）
         const box = doc.createElement('div');
         box.style.cssText = 'position:fixed;left:40px;top:200px;width:300px;height:120px;z-index:5;overflow-x:auto;';
         box.innerHTML = '<div style="width:900px;height:120px"></div>';
@@ -221,10 +221,10 @@
         await sleep(60);
         eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '横に送れる列の上では、列のほうを送る');
         box.style.overflowX = 'visible';
-        box.className = 'chart';
+        box.setAttribute('data-noswipe', '');
         r = await swipe(300, 260, 120, 260);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, 'グラフの上では切り替えない（なぞって値を読むため）');
+        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '切り替えない印（data-noswipe）を付けた場所の上では切り替えない');
         box.remove();
 
         r = await swipe(300, 580, 120, 580, { target: doc.querySelector('#tabbar [data-tab="workout"]') });
