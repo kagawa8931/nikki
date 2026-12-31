@@ -1,10 +1,11 @@
 // 「カレンダー」タブ：日記・瞑想・運動・読書を、やった日に色で示す（読書は、本を読み始めた日と読み終えた日）。
-// 上の4つをタップすると、その1つだけを大きく色づけして見られる。日をタップするとその日を開く。
+// 上の4つをタップすると、その1つだけを大きく色づけして見られる。
+// 日をタップすると、この画面の上に、その日の記録のウィンドウが開く（中身は day.js。ほかのタブへは移らない）。
 
-import { go } from '../nav.js';
 import * as store from '../store.js';
 import { icon, on } from '../ui.js';
 import { addDays, addMonths, endOfMonth, fmtDate, html, parseYmd, raw, startOfMonth, startOfWeek, today, WEEKDAYS } from '../util.js';
+import { openDaySheet } from './day.js';
 
 const CATS = [
   ['diary', '日記'],
@@ -94,7 +95,7 @@ function render() {
         })}
       </div>
     </section>
-    <p class="hint center">${solo === 'reading' ? '読書は、本を読み始めた日と読み終えた日に色がつきます。' : ''}${solo ? 'もう一度タップすると、4つ全部の表示に戻ります。' : '日をタップすると、その日の記録を開きます。'}</p>`.toString();
+    <p class="hint center">${solo === 'reading' ? '読書は、本を読み始めた日と読み終えた日に色がつきます。' : ''}${solo ? 'もう一度タップすると、4つ全部の表示に戻ります。' : '日をタップすると、その日の記録が開きます。'}</p>`.toString();
 }
 
 on('cal-prev', () => {
@@ -113,4 +114,4 @@ on('cal-solo', (btn) => {
   solo = solo === btn.dataset.cat ? null : btn.dataset.cat;
   render();
 });
-on('cal-day', (btn) => go('today', { date: btn.dataset.date }));
+on('cal-day', (btn) => openDaySheet(btn.dataset.date));

@@ -7,7 +7,7 @@
 //   "diary":       [{ date, text, updatedAt }],
 //   "meditations": [{ id, date, minutes, note, startedAt, createdAt, updatedAt }],
 //   "workouts":    [{ id, date, kind: "strength"|"run"|"other", name, ... }],  ← 種類ごとの項目は js/exercise.js を参照
-//   "plans":       [{ date, items: [...] }],                               ← 以前の版で取り込んだメニュー。いまは画面に出さないが、消さずに持ち運ぶ
+//   "plans":       [{ date, items: [...] }],                               ← トレーナーから受け取ったメニュー
 //   "library":     { syncedAt, exportedAt, source, books: [{ id, title, author, translator, kind, edition, format, start, end, review, createdAt, updatedAt }] },
 //                                                                          ← 読書記録アプリから取り込んだ本（写し）。js/library.js を参照
 //   "books":       [{ id, title, author, createdAt, updatedAt }],          ← 以前の版で、日記アプリに直接登録していた本
@@ -18,7 +18,7 @@
 import * as db from './db.js';
 import { cleanWorkout as cleanRecord, KINDS } from './exercise.js';
 import { cleanBook as cleanLibraryBook } from './library.js';
-import { DEFAULT_SETTINGS, reload, state, updateSettings } from './store.js';
+import { DEFAULT_SETTINGS, PLAN_COMMENT_MAX, reload, state, updateSettings } from './store.js';
 import { isYmd, nowIso, today, uid } from './util.js';
 
 export const SCHEMA_VERSION = 1;
@@ -53,7 +53,7 @@ export async function buildBackup({ includePhotos = true, onProgress } = {}) {
     diary: [...state.diary.values()].sort((a, b) => (a.date < b.date ? -1 : 1)),
     meditations: state.meditations,
     workouts: state.workouts,
-    plans: (await db.getAll('plans')).sort((a, b) => (a.date < b.date ? -1 : 1)),
+    plans: [...state.plans.values()].sort((a, b) => (a.date < b.date ? -1 : 1)),
     library: state.library.books.length ? state.library : undefined,
     books: state.books,
     readingLogs: state.readingLogs,
@@ -91,6 +91,7 @@ function countsOf(d) {
     photos: n(d.photos),
     meditations: n(d.meditations),
     workouts: n(d.workouts),
+    plans: n(d.plans),
     library: n(d.library && d.library.books),
     books: n(d.books),
     readingLogs: n(d.readingLogs),
@@ -144,7 +145,7 @@ function cleanWorkout(w) {
   };
 }
 
-// 以前の版で取り込んだメニュー。いまは画面に出さないが、ファイルに入っていれば消さずに戻しておく
+// トレーナーから受け取ったメニュー
 function cleanPlan(p) {
   if (!p || !isYmd(p.date) || !Array.isArray(p.items)) return null;
   const kinds = ['strength', 'run', 'other', 'meditation', 'note'];
@@ -157,6 +158,7 @@ function cleanPlan(p) {
       text: str(it.text, 500),
       weightKg: num(it.weightKg),
       reps: num(it.reps),
+      holdSec: num(it.holdSec), // プランクのように秒数で数える種目（1セットあたりの秒数）
       sets: num(it.sets),
       distanceKm: num(it.distanceKm),
       durationSec: num(it.durationSec),
@@ -168,7 +170,7 @@ function cleanPlan(p) {
       recordType: it.recordType === 'meditation' || it.recordType === 'workout' ? it.recordType : null,
     }));
   if (!items.length) return null;
-  return { date: p.date, items, importedAt: stamp(p.importedAt), updatedAt: stamp(p.updatedAt) };
+  return { date: p.date, items, comment: str(p.comment, PLAN_COMMENT_MAX), importedAt: stamp(p.importedAt), updatedAt: stamp(p.updatedAt) };
 }
 
 function cleanBook(b) {
@@ -235,7 +237,7 @@ export async function restoreBackup(data, mode = 'merge') {
     diary: state.diary,
     meditations: new Map(state.meditations.map((x) => [x.id, x])),
     workouts: new Map(state.workouts.map((x) => [x.id, x])),
-    plans: new Map((replace ? [] : await db.getAll('plans')).map((x) => [x.date, x])),
+    plans: state.plans,
     books: new Map(state.books.map((x) => [x.id, x])),
     readingLogs: new Map(state.readingLogs.map((x) => [x.id, x])),
   };

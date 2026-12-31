@@ -1,5 +1,5 @@
 // 運動と瞑想の記録について、「1行の見せ方」「入力欄」「編集シート」をまとめたもの。
-// 今日・瞑想・運動のどの画面からも同じものを使う。
+// 瞑想・運動・カレンダーのどの画面からも同じものを使う。
 
 import { COUNT_UNITS, KINDS, unitForName, unitOf, workoutDetail, workoutFromInput } from '../exercise.js';
 import * as store from '../store.js';
@@ -242,11 +242,13 @@ on('wo-pace', (input) => {
 
 // ---------------------------------------------------------------- 編集シート
 
-export function openWorkoutSheet({ id, date, kind } = {}) {
+// preset … 入力欄にはじめから入れておく内容（メニューの項目から記録するとき）
+// planRef … どのメニューのどの項目の記録か（{ date, itemId }）。記録したら、その項目にチェックが入る
+export function openWorkoutSheet({ id, date, kind, preset, planRef } = {}) {
   const editing = id ? store.state.workouts.find((w) => w.id === id) : null;
   if (id && !editing) return;
-  const fixedKind = !!editing; // 記録したあとで種類は変えられない（項目がちがうため）
-  const base = editing || {};
+  const fixedKind = !!(editing || preset); // 記録したあとで種類は変えられない（項目がちがうため）
+  const base = editing || preset || {};
   let k = base.kind || kind || store.state.settings.workoutKind || 'strength';
   const day = editing ? editing.date : date || today();
   const sheet = openSheet({ title: editing ? '記録を編集' : '運動を記録' });
@@ -269,8 +271,8 @@ export function openWorkoutSheet({ id, date, kind } = {}) {
           <button class="btn primary grow">${editing ? '保存する' : '記録する'}</button>
         </div>
       </form>`.toString();
-    // 記録の編集では、種目名を直しただけで数え方（回数・秒数）が変わらないようにする（切り替えを押せば変えられる）
-    if (editing && k === 'strength') sheet.body.querySelector('form').dataset.unitPicked = unitOf(editing);
+    // 記録の編集やメニューからの記録では、種目名を直しただけで数え方（回数・秒数）が変わらないようにする（切り替えを押せば変えられる）
+    if (fixedKind && k === 'strength') sheet.body.querySelector('form').dataset.unitPicked = unitOf(base);
   };
   draw(base);
 
@@ -304,7 +306,7 @@ export function openWorkoutSheet({ id, date, kind } = {}) {
     saving = true;
     try {
       if (editing) await store.updateWorkout(editing.id, data);
-      else await store.addWorkout(data);
+      else await store.addWorkout(data, { planRef });
     } catch (err) {
       saving = false; // 失敗したときは、もう一度押せるようにする
       throw err;
@@ -315,7 +317,7 @@ export function openWorkoutSheet({ id, date, kind } = {}) {
   return sheet;
 }
 
-export function openMeditationSheet({ id, date } = {}) {
+export function openMeditationSheet({ id, date, minutes, planRef } = {}) {
   const editing = id ? store.state.meditations.find((m) => m.id === id) : null;
   if (id && !editing) return;
   const day = editing ? editing.date : date || today();
@@ -325,7 +327,7 @@ export function openMeditationSheet({ id, date } = {}) {
       <form novalidate>
         <label class="field">
           <span>時間</span>
-          <span class="with-unit"><input class="input num" name="minutes" inputmode="numeric" value="${editing ? editing.minutes : ''}" placeholder="10" autocomplete="off" /><span class="unit">分</span></span>
+          <span class="with-unit"><input class="input num" name="minutes" inputmode="numeric" value="${editing ? editing.minutes : minutes || ''}" placeholder="10" autocomplete="off" /><span class="unit">分</span></span>
         </label>
         <label class="field">
           <span>日付</span>
@@ -364,7 +366,7 @@ export function openMeditationSheet({ id, date } = {}) {
     saving = true;
     try {
       if (editing) await store.updateMeditation(editing.id, data);
-      else await store.addMeditation(data);
+      else await store.addMeditation(data, { planRef });
     } catch (err) {
       saving = false;
       throw err;

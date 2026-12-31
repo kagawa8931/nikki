@@ -38,8 +38,12 @@ export function init(el) {
   renderHistory();
 }
 
-// タブを開いたとき
-export function show() {
+// タブを開いたとき。params.minutes があれば、その時間を選んだ状態にする（メニューの「タイマー」から）
+export function show(params) {
+  if (params && params.minutes) {
+    const min = clamp(Math.round(params.minutes), 1, 180);
+    store.updateSettings({ timerMinutes: min, timerCustom: !PRESETS.includes(min) }).then(renderTimer);
+  }
   renderStats();
   renderHistory();
 }

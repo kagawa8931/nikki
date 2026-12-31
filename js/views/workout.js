@@ -1,17 +1,17 @@
 // 「運動」タブ：やった種目をすばやく記録して、今日の分を並べる。
-// 上のバーの「トレーナーに送る」で、直近の記録をトレーナー（Claudeのチャット）に送る文章にする。
+// いちばん上の2つのボタンで、トレーナー（Claudeのチャット）に記録を送り、メニューを受け取る。
+// 受け取ったメニューは、その日のチェックリストとして出る（中身は trainer.js）。
 
 import { shortDetail, unitOf, workoutDetail } from '../exercise.js';
-import { formatReport } from '../format.js';
 import { lastOf, recentByName } from '../stats.js';
 import * as store from '../store.js';
-import { copyText, icon, on, openTextSheet, toast } from '../ui.js';
-import { addDays, fmtNum, fmtShort, html, raw, today } from '../util.js';
+import { icon, on, toast } from '../ui.js';
+import { fmtNum, fmtShort, html, raw, today, weekdayOf } from '../util.js';
 import { kindTabs, readWorkoutForm, refreshNameLists, setUnit, workoutFields, workoutRow } from './records.js';
+import { planCard, upcomingPlanDates } from './trainer.js';
 
 const OTHER_DEFAULTS = ['ストレッチ', 'ヨガ', 'ウォーキング'];
 const MINUTE_CHIPS = [5, 10, 15, 20, 30];
-const REPORT_DAYS = 7; // トレーナーに送る日数（今日を含む）
 
 let root = null;
 let kind = 'strength';
@@ -24,9 +24,13 @@ export function init(el) {
   root.innerHTML = html`
     <header class="topbar">
       <h1>運動</h1>
-      <button type="button" class="top-action" data-action="trainer-send">${raw(icon.send)}<span>トレーナーに送る</span></button>
       <button type="button" class="icon-btn" data-action="open-settings" aria-label="設定とデータ">${raw(icon.gear)}</button>
     </header>
+    <div class="trainer-row" role="group" aria-label="トレーナーとのやり取り">
+      <button type="button" class="trainer-btn" data-action="trainer-send">${raw(icon.send)}<span class="phrase">トレーナーに<wbr />送る</span></button>
+      <button type="button" class="trainer-btn" data-action="trainer-receive">${raw(icon.inbox)}<span class="phrase">トレーナーから<wbr />受け取る</span></button>
+    </div>
+    <div id="wo-plan"></div>
     <section class="card" id="wo-record">
       <h2 class="card-title"><i class="dot c-workout"></i>記録する</h2>
       <div id="wo-kinds"></div>
@@ -37,6 +41,7 @@ export function init(el) {
 
   store.subscribe((topics) => {
     const has = (t) => topics.includes(t) || topics.includes('all');
+    if (has('plans')) renderPlan();
     if (has('workouts')) {
       refreshNameLists();
       renderQuick();
@@ -46,15 +51,38 @@ export function init(el) {
   });
 
   refreshNameLists();
+  renderPlan();
   renderForm();
   renderToday();
 }
 
 export function show() {
+  renderPlan();
   renderToday();
 }
 
-export const onDayChange = () => renderToday();
+export const onDayChange = () => {
+  renderPlan();
+  renderToday();
+};
+
+// ---------------------------------------------------------------- トレーナーから受け取ったメニュー
+
+// 今日のメニューがあればチェックリストを、この先の日のメニューがあればその日を開くボタンを出す。
+// どちらもなければ何も出さない
+function renderPlan() {
+  const upcoming = upcomingPlanDates();
+  $('#wo-plan').innerHTML = html`
+    ${planCard(today())}
+    ${upcoming.length
+      ? html`<div class="upcoming">
+          <span class="hint">この先のメニュー</span>
+          ${upcoming.map(
+            (d) => html`<button type="button" class="chip" data-action="day-open" data-date="${d}">${fmtShort(d)}(${weekdayOf(d)})・${store.planOn(d).items.length}項目</button>`
+          )}
+        </div>`
+      : ''}`.toString();
+}
 
 // ---------------------------------------------------------------- すばやく記録する
 
@@ -186,18 +214,3 @@ function renderToday() {
     <h2 class="card-title">今日やった種目${list.length ? html`<span class="title-meta">${list.length}件</span>` : ''}</h2>
     ${list.length ? html`<ul class="list">${list.map((w) => workoutRow(w))}</ul>` : html`<p class="empty">まだ記録がありません</p>`}`.toString();
 }
-
-// ---------------------------------------------------------------- トレーナーに送る
-
-on('trainer-send', async () => {
-  const to = today();
-  const from = addDays(to, -(REPORT_DAYS - 1));
-  const text = formatReport({ from, to, workouts: store.state.workouts, meditations: store.state.meditations });
-  const copied = await copyText(text);
-  openTextSheet({
-    title: 'トレーナーに送る',
-    hint: `直近${REPORT_DAYS}日の運動と瞑想です。トレーナー（Claudeのチャット）に貼り付けて送ってください。`,
-    text,
-    copied,
-  });
-});

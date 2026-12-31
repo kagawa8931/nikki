@@ -8,20 +8,21 @@ import * as timer from './timer.js';
 import { icon, initEvents, toast } from './ui.js';
 import { html, raw, today } from './util.js';
 import * as calendarView from './views/calendar.js';
+import * as diaryView from './views/diary.js';
 import * as meditationView from './views/meditation.js';
 import './views/settings.js';
-import * as todayView from './views/today.js';
 import * as workoutView from './views/workout.js';
 
 const TABS = [
-  ['today', '今日', icon.today],
+  ['diary', '日記', icon.diary],
   ['meditation', '瞑想', icon.meditation],
   ['workout', '運動', icon.workout],
   ['calendar', 'カレンダー', icon.calendar],
 ];
-const views = { today: todayView, meditation: meditationView, workout: workoutView, calendar: calendarView };
-// 画面ごとの色合い（css/app.css の data-tone）。「今日」と「カレンダー」は同じ昼の空、「瞑想」は静かな夜、「運動」は朝日
-const TONE = { today: 'sky', meditation: 'night', workout: 'sun', calendar: 'sky' };
+const views = { diary: diaryView, meditation: meditationView, workout: workoutView, calendar: calendarView };
+// 画面ごとの色合い（css/app.css の data-tone）。「日記」は紙と墨、「瞑想」は静かな夜、「運動」は朝日、「カレンダー」は昼の空。
+// 開いた直後の色（index.html の <head>）と、tests/swipe.html の期待も、これに合わせてある
+const TONE = { diary: 'paper', meditation: 'night', workout: 'sun', calendar: 'sky' };
 const viewEl = (name) => document.getElementById(`view-${name}`);
 
 let active = null;
@@ -53,13 +54,13 @@ function settleTab(name, scrollY) {
 
 function showTab(name, params) {
   if (!pager) return; // 準備が終わる前（データを読み込んでいる最中や、開けなかったとき）は、まだ切り替えない
-  if (!views[name]) name = 'today';
+  if (!views[name]) name = 'diary';
   pager.flush(); // すべっている最中なら、先に終わらせる
   if (name === active) {
-    // 表示中のタブをもう一度押したら、いちばん上へ（「今日」タブなら今日の日付へ）
-    if (!params && name === 'today') params = { date: today() };
+    // 表示中のタブをもう一度押したら、いちばん上へ（「日記」タブなら今日の日記へ）
+    if (!params && name === 'diary') params = { date: today() };
     views[name].show(params);
-    if (!params || name === 'today') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!params || name === 'diary') window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
   // ふだんは横にすべらせて切り替える（js/pager.js）
@@ -182,7 +183,7 @@ async function boot() {
   });
   setNavigator(showTab);
   const initial = location.hash.slice(1);
-  showTab(views[initial] ? initial : 'today');
+  showTab(views[initial] ? initial : 'diary'); // 以前の版の「#today」など、いまはないタブの名前のときは日記を開く
   document.documentElement.classList.add('ready');
   booted = true;
 

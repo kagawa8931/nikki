@@ -4,7 +4,7 @@
 import * as db from './db.js';
 import { cleanWorkout } from './exercise.js';
 import { booksOn, buildIndex, readingDates } from './library.js';
-import { nowIso, today, uid } from './util.js';
+import { normName, nowIso, today, uid } from './util.js';
 
 export const DEFAULT_SETTINGS = {
   weekStart: 1, // 0: 日曜はじまり, 1: 月曜はじまり
@@ -22,6 +22,7 @@ export const state = {
   photoDates: new Set(), // 写真のある日
   meditations: [], // { id, date, minutes, note, startedAt, createdAt, updatedAt }
   workouts: [], // { id, date, kind, name, ... }（種類ごとの項目は js/exercise.js）
+  plans: new Map(), // トレーナーから受け取ったメニュー。date → { date, items: [...] }
   // 読書記録アプリから取り込んだ本（写し）。取り込むたびに丸ごと入れ替える
   library: { books: [], syncedAt: null, exportedAt: null, source: null },
   // 以前の版で、この日記アプリに直接入れていた本とページ数（いまは入力欄がなく、残っている分を見せるだけ）
@@ -38,7 +39,7 @@ function setLibraryState(lib) {
 }
 
 // ---- 変更の通知 ----
-// 聞き手には (話題の配列, 変更元) が渡る。話題: diary / photo / meditations / workouts / library / books / reading / settings / all
+// 聞き手には (話題の配列, 変更元) が渡る。話題: diary / photo / meditations / workouts / plans / library / books / reading / settings / all
 
 const listeners = new Set();
 export function subscribe(fn) {
@@ -62,11 +63,12 @@ const sortWorkouts = (a, b) => cmp(a.date, b.date) || cmp(a.createdAt || '', b.c
 // ---- 読み込み ----
 
 export async function load() {
-  const [diary, photoKeys, meditations, workouts, books, logs, settings, library] = await Promise.all([
+  const [diary, photoKeys, meditations, workouts, plans, books, logs, settings, library] = await Promise.all([
     db.getAll('diary'),
     db.getAllKeys('photos'),
     db.getAll('meditations'),
     db.getAll('workouts'),
+    db.getAll('plans'),
     db.getAll('books'),
     db.getAll('readingLogs'),
     db.get('meta', 'settings'),
@@ -76,6 +78,7 @@ export async function load() {
   state.photoDates = new Set(photoKeys);
   state.meditations = meditations.sort(sortMeditations);
   state.workouts = workouts.sort(sortWorkouts);
+  state.plans = new Map(plans.filter((p) => p && Array.isArray(p.items)).map((p) => [p.date, p]));
   state.books = books.sort((a, b) => cmp(a.createdAt || '', b.createdAt || ''));
   state.readingLogs = logs.sort((a, b) => cmp(a.date, b.date));
   state.settings = { ...DEFAULT_SETTINGS, ...(settings ? settings.value : {}) };
@@ -108,10 +111,16 @@ export const diaryOn = (date) => state.diary.get(date) || null;
 export const meditationsOn = (date) => state.meditations.filter((m) => m.date === date);
 export const workoutsOn = (date) => state.workouts.filter((w) => w.date === date);
 export const readingOn = (date) => state.readingLogs.find((l) => l.date === date) || null;
+export const planOn = (date) => state.plans.get(date) || null;
 export const bookOf = (id) => state.books.find((b) => b.id === id) || null;
 // その日の本（読書記録アプリから取り込んだもの）：{ finished, started, reading }
 export const libraryOn = (date) => booksOn(libraryIndex, date, today());
 export const libraryIndexNow = () => libraryIndex;
+
+export function planItem(date, itemId) {
+  const plan = state.plans.get(date);
+  return plan ? plan.items.find((i) => i.id === itemId) || null : null;
+}
 
 // カレンダー用：それぞれ「やった日」の集合
 export function dateSets() {
@@ -167,9 +176,65 @@ export async function removePhoto(date) {
   emit(['photo']);
 }
 
+// ---- メニュー（トレーナーから受け取った予定）と記録のひもづけ ----
+
+// メニューの項目と記録が「同じもの」かどうか
+function matches(item, rec, type) {
+  if (type === 'meditation') return item.kind === 'meditation' && (item.minutes == null || (rec.minutes || 0) >= item.minutes);
+  if (item.kind === 'meditation' || item.kind === 'note') return false;
+  if (item.kind === 'run' || rec.kind === 'run') return item.kind === rec.kind;
+  // 筋トレとその他は、種目の名前が同じなら同じものとみなす
+  // （「プランク」を秒数の筋トレとして記録しても、メニューでは「その他」になっていることがあるため）
+  return normName(item.name) === normName(rec.name);
+}
+
+// 記録を追加したとき、同じ日のメニューに当てはまる項目があればチェックを入れる
+function linkPlan(rec, type, planRef) {
+  const plan = state.plans.get(planRef ? planRef.date : rec.date);
+  if (!plan) return null;
+  const item = planRef
+    ? plan.items.find((i) => i.id === planRef.itemId && !i.done)
+    : plan.items.find((i) => !i.done && matches(i, rec, type));
+  if (!item) return null;
+  item.done = true;
+  item.recordId = rec.id;
+  item.recordType = type;
+  plan.updatedAt = nowIso();
+  return plan;
+}
+
+// 記録を消したとき、メニューのチェックも外す
+function unlinkRecord(id) {
+  const changed = [];
+  for (const plan of state.plans.values()) {
+    let hit = false;
+    for (const it of plan.items) {
+      if (it.recordId === id) {
+        it.done = false;
+        it.recordId = null;
+        it.recordType = null;
+        hit = true;
+      }
+    }
+    if (hit) {
+      plan.updatedAt = nowIso();
+      changed.push(plan);
+    }
+  }
+  return changed;
+}
+
+// 記録の日付を変えたとき：前の日のメニューのチェックを外し、移った先の日のメニューに当てはまればチェックを入れる
+function relink(rec, type) {
+  const changed = unlinkRecord(rec.id);
+  const plan = linkPlan(rec, type);
+  if (plan && !changed.includes(plan)) changed.push(plan);
+  return changed;
+}
+
 // ---- 瞑想 ----
 
-export async function addMeditation(data) {
+export async function addMeditation(data, { planRef } = {}) {
   const now = nowIso();
   const m = {
     id: data.id || uid(),
@@ -182,8 +247,11 @@ export async function addMeditation(data) {
   };
   state.meditations.push(m);
   state.meditations.sort(sortMeditations);
-  await commit(db.put('meditations', m));
-  emit(['meditations']);
+  const plan = linkPlan(m, 'meditation', planRef);
+  const ops = [{ store: 'meditations', put: m }];
+  if (plan) ops.push({ store: 'plans', put: plan });
+  await commit(db.batch(ops));
+  emit(plan ? ['meditations', 'plans'] : ['meditations']);
   return m;
 }
 
@@ -200,8 +268,9 @@ export async function updateMeditation(id, patch) {
   };
   state.meditations[i] = m;
   state.meditations.sort(sortMeditations);
-  await commit(db.put('meditations', m));
-  emit(['meditations']);
+  const plans = m.date !== cur.date ? relink(m, 'meditation') : [];
+  await commit(db.batch([{ store: 'meditations', put: m }, ...plans.map((p) => ({ store: 'plans', put: p }))]));
+  emit(plans.length ? ['meditations', 'plans'] : ['meditations']);
   return m;
 }
 
@@ -209,20 +278,24 @@ export async function deleteMeditation(id) {
   const i = state.meditations.findIndex((m) => m.id === id);
   if (i < 0) return null;
   const [removed] = state.meditations.splice(i, 1);
-  await commit(db.del('meditations', id));
-  emit(['meditations']);
+  const plans = unlinkRecord(id);
+  await commit(db.batch([{ store: 'meditations', del: id }, ...plans.map((p) => ({ store: 'plans', put: p }))]));
+  emit(plans.length ? ['meditations', 'plans'] : ['meditations']);
   return removed;
 }
 
 // ---- 運動 ----
 
-export async function addWorkout(data) {
+export async function addWorkout(data, { planRef } = {}) {
   const now = nowIso();
   const w = { id: data.id || uid(), ...cleanWorkout(data), createdAt: data.createdAt || now, updatedAt: now };
   state.workouts.push(w);
   state.workouts.sort(sortWorkouts);
-  await commit(db.put('workouts', w));
-  emit(['workouts']);
+  const plan = linkPlan(w, 'workout', planRef);
+  const ops = [{ store: 'workouts', put: w }];
+  if (plan) ops.push({ store: 'plans', put: plan });
+  await commit(db.batch(ops));
+  emit(plan ? ['workouts', 'plans'] : ['workouts']);
   return w;
 }
 
@@ -233,8 +306,9 @@ export async function updateWorkout(id, data) {
   const w = { id: cur.id, ...cleanWorkout({ ...cur, ...data, kind: cur.kind }), createdAt: cur.createdAt, updatedAt: nowIso() };
   state.workouts[i] = w;
   state.workouts.sort(sortWorkouts);
-  await commit(db.put('workouts', w));
-  emit(['workouts']);
+  const plans = w.date !== cur.date ? relink(w, 'workout') : [];
+  await commit(db.batch([{ store: 'workouts', put: w }, ...plans.map((p) => ({ store: 'plans', put: p }))]));
+  emit(plans.length ? ['workouts', 'plans'] : ['workouts']);
   return w;
 }
 
@@ -242,9 +316,122 @@ export async function deleteWorkout(id) {
   const i = state.workouts.findIndex((w) => w.id === id);
   if (i < 0) return null;
   const [removed] = state.workouts.splice(i, 1);
-  await commit(db.del('workouts', id));
-  emit(['workouts']);
+  const plans = unlinkRecord(id);
+  await commit(db.batch([{ store: 'workouts', del: id }, ...plans.map((p) => ({ store: 'plans', put: p }))]));
+  emit(plans.length ? ['workouts', 'plans'] : ['workouts']);
   return removed;
+}
+
+// ---- メニュー（トレーナーから受け取った予定） ----
+
+// メニューの項目 → そのまま記録にするときの中身
+export function recordFromItem(date, it) {
+  const base = { date, kind: it.kind, name: it.name, note: it.detail || '' };
+  if (it.kind === 'strength') return { ...base, weightKg: it.weightKg, reps: it.reps, holdSec: it.holdSec, sets: it.sets };
+  if (it.kind === 'run') return { ...base, distanceKm: it.distanceKm, durationSec: it.durationSec };
+  return { ...base, durationSec: it.durationSec };
+}
+
+const itemKey = (it) =>
+  [it.kind, normName(it.name || it.text), it.weightKg, it.reps, it.holdSec, it.sets, it.distanceKm, it.durationSec, it.minutes]
+    .map((v) => (v == null ? '' : v))
+    .join('|');
+
+export const PLAN_COMMENT_MAX = 6000; // トレーナーのコメントとして残す長さの上限（文字数）
+
+// その日のメニューを入れ替える。すでに済んでいる同じ項目や、先に付けていた記録は「済み」として引き継ぐ。
+// comment は、メニューと一緒に受け取ったトレーナーのコメント（なければ空文字）
+export async function setPlan(date, items, { comment = '' } = {}) {
+  const prev = state.plans.get(date);
+  const donePool = prev ? prev.items.filter((i) => i.done) : [];
+  const next = items.map((it) => {
+    const j = donePool.findIndex((p) => itemKey(p) === itemKey(it));
+    const old = j >= 0 ? donePool.splice(j, 1)[0] : null;
+    return {
+      id: uid(),
+      kind: it.kind,
+      name: it.name || '',
+      text: it.text || '',
+      weightKg: it.weightKg != null ? it.weightKg : null,
+      reps: it.reps != null ? it.reps : null,
+      holdSec: it.holdSec != null ? it.holdSec : null,
+      sets: it.sets != null ? it.sets : null,
+      distanceKm: it.distanceKm != null ? it.distanceKm : null,
+      durationSec: it.durationSec != null ? it.durationSec : null,
+      minutes: it.minutes != null ? it.minutes : null,
+      detail: it.detail || '',
+      note: it.note || '',
+      done: !!old,
+      recordId: old ? old.recordId : null,
+      recordType: old ? old.recordType : null,
+    };
+  });
+  const linked = new Set(next.map((i) => i.recordId).filter(Boolean));
+  for (const it of next) {
+    if (it.done || it.kind === 'note') continue;
+    const type = it.kind === 'meditation' ? 'meditation' : 'workout';
+    const pool = type === 'meditation' ? state.meditations : state.workouts;
+    const rec = pool.find((r) => r.date === date && !linked.has(r.id) && matches(it, r, type));
+    if (rec) {
+      it.done = true;
+      it.recordId = rec.id;
+      it.recordType = type;
+      linked.add(rec.id);
+    }
+  }
+  const now = nowIso();
+  const plan = { date, items: next, comment: String(comment || '').slice(0, PLAN_COMMENT_MAX), importedAt: now, updatedAt: now };
+  state.plans.set(date, plan);
+  await commit(db.put('plans', plan));
+  emit(['plans']);
+  return plan;
+}
+
+export async function deletePlan(date) {
+  if (!state.plans.has(date)) return;
+  state.plans.delete(date);
+  await commit(db.del('plans', date));
+  emit(['plans']);
+}
+
+// チェックを入れる：メニューの内容をそのまま記録にする
+export async function completePlanItem(date, itemId) {
+  const plan = state.plans.get(date);
+  const it = plan && plan.items.find((i) => i.id === itemId);
+  if (!it || it.done) return null;
+  const planRef = { date, itemId };
+  if (it.kind === 'meditation') return addMeditation({ date, minutes: it.minutes || 1, note: '' }, { planRef });
+  if (it.kind === 'note') {
+    it.done = true;
+    plan.updatedAt = nowIso();
+    await commit(db.put('plans', plan));
+    emit(['plans']);
+    return null;
+  }
+  return addWorkout(recordFromItem(date, it), { planRef });
+}
+
+// チェックを外す：ひもづいた記録も消す
+export async function uncompletePlanItem(date, itemId) {
+  const plan = state.plans.get(date);
+  const it = plan && plan.items.find((i) => i.id === itemId);
+  if (!it || !it.done) return;
+  const { recordId, recordType } = it;
+  it.done = false;
+  it.recordId = null;
+  it.recordType = null;
+  plan.updatedAt = nowIso();
+  const ops = [{ store: 'plans', put: plan }];
+  const topics = ['plans'];
+  if (recordId) {
+    const key = recordType === 'meditation' ? 'meditations' : 'workouts';
+    const i = state[key].findIndex((r) => r.id === recordId);
+    if (i >= 0) state[key].splice(i, 1);
+    ops.push({ store: key, del: recordId });
+    topics.push(key);
+  }
+  await commit(db.batch(ops));
+  emit(topics);
 }
 
 // ---- 読書（読書記録アプリから取り込んだ写し） ----

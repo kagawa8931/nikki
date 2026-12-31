@@ -1,8 +1,9 @@
 /* 日記アプリの見た目。押したくなる丸みと軽い動きをつける。
-   色合いは画面ごとに3通りある。
-     sky   … 昼の空。白とさっぱりした青（「今日」と「カレンダー」）
+   色合いは画面ごとに4通りある。
+     paper … 紙と墨。灰色の地に白い紙、文字やボタンは墨色（「日記」）
      night … 静かな夜。深い紺と、月あかりのような淡い青（「瞑想」）
      sun   … 朝日。あたたかい白と橙（「運動」）
+     sky   … 昼の空。白とさっぱりした青（「カレンダー」）
    色はすべて下の変数で決めていて、data-tone をつけた要素の中は、その色合いになる。
    どの組み合わせも、文字が読める濃さの差（コントラスト比）があることを計算で確かめてある。 */
 
@@ -22,7 +23,7 @@
   --font-num: ui-rounded, 'SF Pro Rounded', -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
 }
 
-/* ---- 昼の空：「今日」「カレンダー」 ---- */
+/* ---- 昼の空：「カレンダー」。色合いを決める前の、もとの色でもある ---- */
 :root,
 [data-tone='sky'] {
   color-scheme: light;
@@ -158,6 +159,50 @@ html.has-timer #overlay-root {
   --toast-action: #ffc59a;
 
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f5d50' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
+}
+
+/* ---- 紙と墨：「日記」。灰色の机に白い紙を置いたような、色みをおさえた落ち着いた画面。
+        地は少し暗めの灰色、文字とボタンは墨色にして、書く場所（カード）だけを白くする ---- */
+[data-tone='paper'] {
+  color-scheme: light;
+
+  --bg: #cdcac3;
+  --bg-top: #bdb9b1;
+  --surface: #ffffff;
+  --sheet-bg: #ffffff;
+  --ink: #1f1f1f;
+  --ink-2: #45423e;
+  --ink-3: #77736d;
+  --line: #e8e6e2;
+  --line-strong: #cfccc6;
+
+  --accent: #2e2e2e;
+  --on-accent: #ffffff;
+  --accent-press: #111111;
+  --accent-ink: #2b2b2b;
+  --accent-line: #2e2e2e;
+  --accent-soft: #eceae6;
+  --accent-softer: #f6f5f3;
+  --accent-soft-press: #dddad4;
+  --accent-rgb: 46, 46, 46;
+  --danger: #c0322f;
+  --good: #2f7a3d;
+  --on-good: #ffffff;
+  --warn-bg: #f3ecd9;
+  --warn-ink: #6b4a00;
+
+  --shadow: 0 1px 2px rgba(30, 28, 24, 0.07), 0 8px 24px rgba(30, 28, 24, 0.09);
+  --seg-shadow: 0 1px 3px rgba(30, 28, 24, 0.2);
+  --topbar-bg: rgba(189, 185, 177, 0.86);
+  --tabbar-bg: rgba(255, 255, 255, 0.92);
+  --tabbar-shadow: 0 1px 2px rgba(30, 28, 24, 0.1), 0 10px 30px rgba(30, 28, 24, 0.2);
+  --scrim: rgba(24, 23, 21, 0.42);
+  --sheet-shadow: 0 -8px 40px rgba(24, 23, 21, 0.22);
+  --toast-bg: #1f1f1f;
+  --toast-ink: #ffffff;
+  --toast-action: #e3ddcf;
+
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2345423e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");
 }
 
 /* 文字の色は、色合いをつけた要素ごとに決め直す。
@@ -376,36 +421,7 @@ html.sliding #views {
   transform: scale(0.9);
 }
 
-/* 上のバーに置く、文字つきのボタン（運動の「トレーナーに送る」）。歯車のすぐ左に寄せる */
-.top-action {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  margin-left: auto;
-  padding: 0 14px 0 11px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-  transition: background 0.15s, transform 0.1s;
-}
-
-.top-action:active {
-  background: var(--accent-soft-press);
-  transform: scale(0.96);
-}
-
-.top-action svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-
-/* 今日タブの日付 */
+/* 日記タブの日付 */
 .day-nav {
   display: flex;
   align-items: center;
@@ -516,6 +532,12 @@ html.sliding #views {
   --c: var(--c-reading);
 }
 
+/* メニュー（予定）は、記録の色の丸と区別できるよう輪にする */
+.dot.c-plan {
+  background: none;
+  box-shadow: inset 0 0 0 3px var(--accent-line);
+}
+
 .card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -528,6 +550,13 @@ html.sliding #views {
   padding: 0 14px;
   border-radius: 14px;
   font-size: 14px;
+}
+
+.card-foot {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-top: 8px;
 }
 
 .empty {
@@ -545,6 +574,12 @@ html.sliding #views {
 .hint.center {
   margin-top: 8px;
   text-align: center;
+}
+
+/* 文節の切れ目（<wbr>）でだけ折り返す。入りきらないときは途中でも折る */
+.phrase {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 /* 改行をそのまま見せる（使用量とバージョンの行） */
@@ -628,6 +663,14 @@ html.sliding #views {
   background: none;
   box-shadow: none;
   color: var(--danger);
+}
+
+.btn.small {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 14px;
 }
 
 .btn.block {
@@ -767,6 +810,13 @@ textarea.input {
   font-size: 20px;
   font-weight: 700;
   text-align: center;
+}
+
+.input.inline {
+  display: inline-block;
+  width: auto;
+  min-height: 40px;
+  padding: 6px 10px;
 }
 
 input[type='date'].input {
@@ -1138,6 +1188,30 @@ input[type='date']::-webkit-date-and-time-value {
   white-space: nowrap;
 }
 
+.tag.warn {
+  background: var(--warn-bg);
+  box-shadow: none;
+  color: var(--warn-ink);
+}
+
+/* 種類のタグには、色の丸を添える（文字の色は変えない） */
+.tag[class*='k-']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--c-workout);
+}
+
+.tag.k-meditation::before {
+  background: var(--c-meditation);
+}
+
+.tag.k-note::before {
+  background: var(--ink-3);
+}
+
 /* 運動：まだ記録がないときに、呼び出しチップの場所に出す案内 */
 #wo-quick > .hint {
   margin-top: 10px;
@@ -1189,7 +1263,7 @@ input[type='date']::-webkit-date-and-time-value {
   color: var(--ink-3);
 }
 
-/* ---------------------------------------------------------------- 今日：日記・写真・読書 */
+/* ---------------------------------------------------------------- 日記・写真・読書 */
 
 .notice {
   display: flex;
@@ -1216,7 +1290,7 @@ input[type='date']::-webkit-date-and-time-value {
 .diary-text {
   display: block;
   width: 100%;
-  min-height: 120px;
+  min-height: 180px; /* js/views/diary.js の MIN_HEIGHT と同じにする */
   padding: 2px 0;
   border: 0;
   background: transparent;
@@ -1410,6 +1484,213 @@ input[type='date']::-webkit-date-and-time-value {
 .book-legacy .link-btn {
   flex: none;
   margin: -4px -4px -4px 0;
+}
+
+/* ---------------------------------------------------------------- トレーナーとのやり取り・メニューのチェックリスト */
+
+/* 運動の画面のいちばん上に並べる2つのボタン（トレーナーに送る・トレーナーから受け取る） */
+.trainer-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.trainer-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  transition: transform 0.12s ease, background 0.15s;
+}
+
+.trainer-btn:active {
+  background: var(--accent-softer);
+  transform: scale(0.97);
+}
+
+.trainer-btn svg {
+  flex: none;
+}
+
+/* 幅の狭い画面でも、「トレーナーから／受け取る」が言葉の切れ目で折り返すようにする */
+@media (max-width: 350px) {
+  .trainer-btn {
+    gap: 6px;
+    padding: 8px;
+    font-size: 13px;
+  }
+
+  .trainer-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.checklist {
+  display: grid;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.check-item + .check-item {
+  border-top: 1px solid var(--line);
+}
+
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  margin-left: -6px;
+}
+
+.check svg {
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+  stroke: transparent;
+  stroke-width: 2.6;
+  transition: background 0.18s, box-shadow 0.18s, transform 0.12s;
+}
+
+.check:active svg {
+  transform: scale(0.86);
+}
+
+.check[aria-checked='true'] svg {
+  background: var(--accent);
+  box-shadow: 0 3px 10px rgba(var(--accent-rgb), 0.35);
+  stroke: var(--on-accent);
+}
+
+.check-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  padding: 10px 0;
+  text-align: left;
+}
+
+.check-main {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.check-sub {
+  font-size: 13px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.check-item.done .check-main {
+  color: var(--ink-2);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* メニューと一緒に受け取った、トレーナーのコメント（押すとひらく） */
+.plan-comment {
+  margin-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.plan-comment .link-btn {
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  color: var(--ink-2);
+}
+
+.plan-comment .link-btn svg {
+  transition: transform 0.2s ease;
+}
+
+.plan-comment .link-btn[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.plan-comment-text {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plan-card.all-done .title-meta {
+  color: var(--good);
+  font-weight: 800;
+}
+
+/* この先の日のメニュー（その日のウィンドウを開くボタン） */
+.upcoming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 4px 12px;
+}
+
+/* ---------------------------------------------------------------- その日のウィンドウ（カレンダーで日をタップして開く） */
+
+.day-sheet {
+  display: grid;
+}
+
+.day-sec {
+  min-width: 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.day-sec:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+/* ウィンドウの中では、カードを重ねて見せない（メニューのチェックリスト） */
+.day-sheet .card {
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* 日記の本文（ここでは読むだけ） */
+.day-diary {
+  font-size: 16px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.day-sheet .photo-view img {
+  max-height: 300px;
 }
 
 /* ---------------------------------------------------------------- 瞑想 */
@@ -1909,6 +2190,75 @@ input[type='date']::-webkit-date-and-time-value {
 /* 貼り付ける欄 */
 .sheet-body textarea.input {
   margin-top: 10px;
+}
+
+/* トレーナーから受け取る：貼り付けた内容の読み取り結果 */
+.import-block {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--accent-softer);
+}
+
+.import-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.import-items {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.import-items li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* 「1分 x 2・左右」のような内訳や補足 */
+.import-sub {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+/* メニューの項目にしなかった行（トレーナーのコメントとして残す分）。出だしを見せて、何が残るかを確かめられるようにする */
+.import-skipped {
+  margin-top: 10px;
+}
+
+.import-skipped ul {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  padding-left: 10px;
+  border-left: 3px solid var(--line);
+}
+
+.import-skipped li {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+/* 受け取る画面のいちばん下：トレーナーに渡す説明文への入口 */
+.receive-guide {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
 /* 読書記録の取り込み */

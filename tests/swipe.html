@@ -24,7 +24,7 @@
     <!-- 画面の切り替え（左右に払う動きと横すべり）を、実際のブラウザの中で確かめるページ。
          指の動きをまねた合図をアプリに送り、結果を下に書き出す。データは書きかえない。
          使い方は README の「テスト」を参照。 -->
-    <iframe id="app" src="../index.html#today" title="アプリ"></iframe>
+    <iframe id="app" src="../index.html#diary" title="アプリ"></iframe>
     <pre id="result">確認中…</pre>
     <script>
       const frame = document.getElementById('app');
@@ -114,8 +114,8 @@
         const tap = (name) => doc.querySelector(`#tabbar [data-tab="${name}"]`).click();
         const Y = 300;
 
-        eq(state(), at('today', 'sky'), 'はじめは「今日」');
-        eq(backs(), 'sky', 'はじめの地の色');
+        eq(state(), at('diary', 'paper'), 'はじめは「日記」');
+        eq(backs(), 'paper', 'はじめの地の色');
 
         // ---- 下のタブを押す
         tap('meditation');
@@ -123,9 +123,9 @@
         if (reduced) {
           eq(justTapped, { tab: 'meditation', sel: 'meditation', tone: 'night' }, 'タブを押す：動きを減らす設定では、その場で切り替わる');
         } else {
-          eq(justTapped, { tab: 'today+meditation', sel: 'meditation', tone: 'night' }, 'タブを押す：2つの画面を並べ、タブの表示と色合いはすぐ変える');
+          eq(justTapped, { tab: 'diary+meditation', sel: 'meditation', tone: 'night' }, 'タブを押す：2つの画面を並べ、タブの表示と色合いはすぐ変える');
           await sleep(90);
-          const mid = left('today');
+          const mid = left('diary');
           ok(mid < 0 && mid > -W, 'タブを押す：途中の位置を通って横にすべる', `90ミリ秒後の位置 ${mid}px`);
           ok(left('meditation') - mid === W, 'タブを押す：2つの画面はすき間なく並んで動く');
           const ms = (await settled()) + 90;
@@ -136,54 +136,55 @@
 
         tap('calendar');
         await sleep(40);
-        tap('today'); // すべっている最中に別のタブ
+        tap('diary'); // すべっている最中に別のタブ
         await settled();
-        eq(state(), at('today', 'sky'), 'すべっている最中に別のタブを押しても、最後に押した画面になる');
-        eq(backs(), 'sky', 'そのあとの地の色');
+        eq(state(), at('diary', 'paper'), 'すべっている最中に別のタブを押しても、最後に押した画面になる');
+        eq(backs(), 'paper', 'そのあとの地の色');
 
-        // ---- 左へ払う：今日 → 瞑想
+        // ---- 左へ払う：日記 → 瞑想
         let r = await swipe(300, Y, 150, Y + 6, { end: false });
         if (reduced) {
-          eq({ tab: actives(), x: left('today') }, { tab: 'today', x: 0 }, '払う：動きを減らす設定では、指についてこない');
+          eq({ tab: actives(), x: left('diary') }, { tab: 'diary', x: 0 }, '払う：動きを減らす設定では、指についてこない');
         } else {
-          eq({ tab: actives(), sel: state().sel, tone: state().tone }, { tab: 'today+meditation', sel: 'today', tone: 'sky' }, '払う：指を離すまでは、タブの表示と色合いを変えない');
-          const x = left('today');
+          eq({ tab: actives(), sel: state().sel, tone: state().tone }, { tab: 'diary+meditation', sel: 'diary', tone: 'paper' }, '払う：指を離すまでは、タブの表示と色合いを変えない');
+          const x = left('diary');
           ok(x < -100 && x >= -150, '払う：いまの画面が指についてくる', `${x}px`);
           ok(left('meditation') - x === W, '払う：となりの画面がすき間なく続く');
-          eq(backs(), 'sky+night', '払う：地の色も2枚並べる');
+          // 2枚のどちらがどちらの色になるかは、それまでの切り替えの回数で入れ替わるので、並び順は問わない
+          eq(backs().split('+').sort().join('+'), 'night+paper', '払う：地の色も2枚並べる');
         }
         ok(r.prevented >= 7, '払う：横に払っているあいだ、ページを縦に送らせない', `${r.prevented}/8 回`);
         await sleep(16);
         touch('touchend', 150, Y + 6, r.el);
         if (!reduced) eq({ sel: state().sel, tone: state().tone }, { sel: 'meditation', tone: 'night' }, '払う：離した瞬間に、タブの表示と色合いを変える');
         await settled();
-        eq(state(), at('meditation', 'night'), '左へ大きく払うと次の画面（今日 → 瞑想）');
+        eq(state(), at('meditation', 'night'), '左へ大きく払うと次の画面（日記 → 瞑想）');
 
-        // ---- 右へ払う：瞑想 → 今日
+        // ---- 右へ払う：瞑想 → 日記
         await swipe(80, Y, 260, Y - 5);
         await settled();
-        eq(state(), at('today', 'sky'), '右へ大きく払うと前の画面（瞑想 → 今日）');
+        eq(state(), at('diary', 'paper'), '右へ大きく払うと前の画面（瞑想 → 日記）');
 
         // ---- 端の画面
         r = await swipe(80, Y, 300, Y, { end: false });
-        const pulled = left('today');
+        const pulled = left('diary');
         if (!reduced) ok(pulled > 0 && pulled < 60, '左端の画面で右へ払う：少しだけついてくる', `${pulled}px`);
         touch('touchend', 300, Y, r.el);
         await sleep(400);
-        eq(state(), at('today', 'sky'), '左端の画面で右へ払っても、切り替わらない（回りこまない）');
-        eq(left('today'), 0, '左端の画面：離すと元の位置に戻る');
+        eq(state(), at('diary', 'paper'), '左端の画面で右へ払っても、切り替わらない（回りこまない）');
+        eq(left('diary'), 0, '左端の画面：離すと元の位置に戻る');
 
         // ---- 小さい動き・速い動き・戻す動き
         await swipe(300, Y, 240, Y, { steps: 10, stepMs: 40 });
         await settled();
-        eq(state(), at('today', 'sky'), 'ゆっくり少しだけ払ったときは、元の画面に戻る');
+        eq(state(), at('diary', 'paper'), 'ゆっくり少しだけ払ったときは、元の画面に戻る');
 
         await swipe(300, Y, 230, Y, { steps: 3 });
         await settled();
         eq(state(), at('meditation', 'night'), 'すばやく払えば、短い距離でも切り替わる');
         await swipe(100, Y, 170, Y, { steps: 3 });
         await settled();
-        eq(state(), at('today', 'sky'), 'すばやく右へ払って戻る');
+        eq(state(), at('diary', 'paper'), 'すばやく右へ払って戻る');
 
         {
           const el = doc.elementFromPoint(300, Y);
@@ -195,57 +196,57 @@
           await sleep(16);
           touch('touchend', 285, Y, el);
           await settled();
-          eq(state(), at('today', 'sky'), '大きく動かしても、元の位置まで戻して離せば切り替えない');
+          eq(state(), at('diary', 'paper'), '大きく動かしても、元の位置まで戻して離せば切り替えない');
         }
 
         // ---- 切り替えないとき
         r = await swipe(200, 450, 206, 250);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '縦に送る動きは、じゃましない');
+        eq({ ...state(), prevented: r.prevented }, { ...at('diary', 'paper'), prevented: 0 }, '縦に送る動きは、じゃましない');
         r = await swipe(200, 450, 140, 330);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, 'ななめ（縦が大きい）の動きも、じゃましない');
+        eq({ ...state(), prevented: r.prevented }, { ...at('diary', 'paper'), prevented: 0 }, 'ななめ（縦が大きい）の動きも、じゃましない');
         r = await swipe(8, Y, 250, Y);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '画面の左端から始めた動きは、端末の操作にゆずる');
+        eq({ ...state(), prevented: r.prevented }, { ...at('diary', 'paper'), prevented: 0 }, '画面の左端から始めた動きは、端末の操作にゆずる');
         r = await swipe(W - 8, Y, 100, Y);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '画面の右端から始めた動きも、ゆずる');
+        eq({ ...state(), prevented: r.prevented }, { ...at('diary', 'paper'), prevented: 0 }, '画面の右端から始めた動きも、ゆずる');
 
         // 横に送れる列と、払っても切り替えない印（data-noswipe）を付けた場所（確認用の箱を一時的に置く）
         const box = doc.createElement('div');
         box.style.cssText = 'position:fixed;left:40px;top:200px;width:300px;height:120px;z-index:5;overflow-x:auto;';
         box.innerHTML = '<div style="width:900px;height:120px"></div>';
-        view('today').appendChild(box);
+        view('diary').appendChild(box);
         r = await swipe(300, 260, 120, 260);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '横に送れる列の上では、列のほうを送る');
+        eq({ ...state(), prevented: r.prevented }, { ...at('diary', 'paper'), prevented: 0 }, '横に送れる列の上では、列のほうを送る');
         box.style.overflowX = 'visible';
         box.setAttribute('data-noswipe', '');
         r = await swipe(300, 260, 120, 260);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '切り替えない印（data-noswipe）を付けた場所の上では切り替えない');
+        eq({ ...state(), prevented: r.prevented }, { ...at('diary', 'paper'), prevented: 0 }, '切り替えない印（data-noswipe）を付けた場所の上では切り替えない');
         box.remove();
 
         r = await swipe(300, 580, 120, 580, { target: doc.querySelector('#tabbar [data-tab="workout"]') });
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, '下のタブの上では切り替えない');
+        eq({ ...state(), prevented: r.prevented }, { ...at('diary', 'paper'), prevented: 0 }, '下のタブの上では切り替えない');
 
         // 文字を入れている最中
         const text = doc.getElementById('diary-text');
         text.focus();
         r = await swipe(300, Y, 120, Y);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented, focus: doc.activeElement === text }, { ...at('today', 'sky'), prevented: 0, focus: true }, '文字を入れている最中は切り替えない');
+        eq({ ...state(), prevented: r.prevented, focus: doc.activeElement === text }, { ...at('diary', 'paper'), prevented: 0, focus: true }, '文字を入れている最中は切り替えない');
         text.blur();
 
         // シートが開いているあいだ
-        doc.querySelector('#view-today [data-action="open-settings"]').click();
+        doc.querySelector('#view-diary [data-action="open-settings"]').click();
         await sleep(450);
         ok(root.classList.contains('has-sheet'), '設定のシートが開く');
         r = await swipe(300, 200, 120, 200);
         await sleep(60);
-        eq({ ...state(), prevented: r.prevented }, { ...at('today', 'sky'), prevented: 0 }, 'シートが開いているあいだは切り替えない');
+        eq({ ...state(), prevented: r.prevented }, { ...at('diary', 'paper'), prevented: 0 }, 'シートが開いているあいだは切り替えない');
         doc.querySelector('.sheet .icon-btn').click();
         await sleep(450);
         ok(!root.classList.contains('has-sheet'), '設定のシートを閉じる');
@@ -264,7 +265,7 @@
           touch('touchmove', 120, Y, el, 1, [new win.Touch({ identifier: 2, target: el, clientX: 100, clientY: 450 })]);
           touch('touchend', 120, Y, el, 1);
           await settled();
-          eq(state(), at('today', 'sky'), '途中で2本目の指が触れたら、元の画面に戻す');
+          eq(state(), at('diary', 'paper'), '途中で2本目の指が触れたら、元の画面に戻す');
         }
 
         // ---- 端から端まで、順に払って行き来する
@@ -281,7 +282,7 @@
         r = await swipe(300, Y, 80, Y);
         await sleep(400);
         eq(state(), at('calendar', 'sky'), '右端の画面で左へ払っても、切り替わらない');
-        for (const [name, tone] of [['workout', 'sun'], ['meditation', 'night'], ['today', 'sky']]) {
+        for (const [name, tone] of [['workout', 'sun'], ['meditation', 'night'], ['diary', 'paper']]) {
           await swipe(80, Y, 270, Y);
           await settled();
           eq({ ...state(), backs: backs() }, { ...at(name, tone), backs: tone }, `右へ払って「${name}」へ`);
@@ -290,7 +291,7 @@
         // ---- 縦の位置を画面ごとに覚えている
         const tall = doc.createElement('div');
         tall.style.height = '1600px';
-        view('today').appendChild(tall);
+        view('diary').appendChild(tall);
         win.scrollTo(0, 420);
         await sleep(30);
         await swipe(300, Y, 110, Y);
@@ -298,11 +299,11 @@
         const there = Math.round(win.scrollY);
         await swipe(80, Y, 270, Y);
         await settled();
-        eq({ tab: actives(), there, back: Math.round(win.scrollY) }, { tab: 'today', there: 0, back: 420 }, '画面ごとに、縦に送った位置を覚えている');
+        eq({ tab: actives(), there, back: Math.round(win.scrollY) }, { tab: 'diary', there: 0, back: 420 }, '画面ごとに、縦に送った位置を覚えている');
         tall.remove();
         win.scrollTo(0, 0);
 
-        eq(doc.querySelector('meta[name="theme-color"]').content, '#e4effd', 'いちばん上の帯の色（theme-color）が「今日」の色に戻っている');
+        eq(doc.querySelector('meta[name="theme-color"]').content, '#bdb9b1', 'いちばん上の帯の色（theme-color）が「日記」の色に戻っている');
       }
 
       main()

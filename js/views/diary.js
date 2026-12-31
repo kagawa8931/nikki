@@ -1,19 +1,18 @@
-// 「今日」タブ：日記の本文・写真。その日の読書（読書記録アプリから取り込んだもの）・瞑想・運動も並べて見返せる。
-// 日付は前後に動かせる（カレンダーで日をタップしたときもここを開く）。
+// 「日記」タブ：その日の日記の本文と写真だけを置く、書くための画面。
+// 開くと今日の日記が出て、日付は前後に動かせる。
+// 瞑想・運動・読書は、それぞれのタブと、カレンダーで日をタップして開くウィンドウ（day.js）で見る。
 
-import { go } from '../nav.js';
 import { fileToPhoto, photoToUrl } from '../photo.js';
 import * as store from '../store.js';
 import { confirmSheet, icon, on, openSheet, toast } from '../ui.js';
-import { addDays, debounce, fmtMinutes, html, parseYmd, raw, relDay, today, WEEKDAYS } from '../util.js';
-import { fitReviews, readingCard } from './library.js';
-import { meditationRow, openMeditationSheet, openWorkoutSheet, workoutRow } from './records.js';
+import { addDays, debounce, html, parseYmd, raw, relDay, today, WEEKDAYS } from '../util.js';
 
-const ORIGIN = 'today-input';
+const ORIGIN = 'diary-input';
+const MIN_HEIGHT = 180; // 本文の欄の、いちばん低いときの高さ（css/app.css の .diary-text と同じにする）
 
 let root = null;
 let date = today();
-let following = true; // 「今日」を表示中かどうか（日付が変わったら追いかける）
+let following = true; // 今日の日付を表示中かどうか（日付が変わったら追いかける）
 let lastInputAt = 0; // 最後に文字を入れた時刻
 let photoUrl = null;
 let photoSeq = 0;
@@ -33,23 +32,17 @@ export function init(el) {
     </header>
     <div id="install-hint"></div>
     <section class="card diary-card">
-      <h2 class="card-title"><i class="dot c-diary"></i>日記<span class="title-meta" id="diary-saved"></span></h2>
+      <h2 class="card-title">日記<span class="title-meta" id="diary-saved"></span></h2>
       <textarea id="diary-text" class="diary-text" rows="4" placeholder="今日はどんな一日でしたか？" data-input="diary-input" aria-label="日記の本文"></textarea>
       <div id="diary-photo"></div>
       <input type="file" id="photo-input" class="visually-hidden" accept="image/*" data-change="photo-picked" tabindex="-1" aria-hidden="true" />
-    </section>
-    <section class="card" id="reading-card"></section>
-    <section class="card" id="today-med"></section>
-    <section class="card" id="today-wo"></section>`.toString();
+    </section>`.toString();
 
   store.subscribe((topics, origin) => {
     if (origin === ORIGIN) return;
     const has = (t) => topics.includes(t) || topics.includes('all');
     if (has('diary')) renderDiary();
     if (has('photo')) renderPhoto();
-    if (has('library') || has('reading') || has('books')) renderReading();
-    if (has('meditations')) renderMeditations();
-    if (has('workouts')) renderWorkouts();
     if (has('settings')) renderHint();
   });
 
@@ -74,11 +67,6 @@ export function init(el) {
 export function show(params) {
   if (params && params.date) setDate(params.date);
   else if (following && date !== today()) setDate(today());
-  else {
-    renderReading();
-    renderMeditations();
-    renderWorkouts();
-  }
   // 画面が隠れているあいだに描いた本文は高さを測れていないので、見えたところで合わせ直す
   autoGrow($('#diary-text'));
 }
@@ -94,7 +82,7 @@ function isTyping() {
   return !!el && root.contains(el) && /^(TEXTAREA|INPUT|SELECT)$/.test(el.tagName) && Date.now() - lastInputAt < 120000;
 }
 
-// 「今日」を追いかけているのに表示が前の日のままなら、今日に合わせる
+// 今日の日付を追いかけているのに、表示が前の日のままなら、今日に合わせる
 function catchUp() {
   if (date === today()) return;
   if (following && !isTyping()) {
@@ -103,11 +91,8 @@ function catchUp() {
   }
   // 日記を書いている最中に日付が変わっても、入力欄は差し替えない。
   // 続きはそのまま前の日の日記に入り、アプリを離れて戻ったときか、タブを切り替えたときに今日へ移る。
-  // 見出しなどは「昨日」の表示に直しておく
+  // 見出しは「昨日」の表示に直しておく
   renderHead();
-  renderReading();
-  renderMeditations();
-  renderWorkouts();
 }
 
 function setDate(next, { scroll = true } = {}) {
@@ -123,9 +108,6 @@ function renderAll() {
   renderHint();
   renderDiary();
   renderPhoto();
-  renderReading();
-  renderMeditations();
-  renderWorkouts();
 }
 
 // ---------------------------------------------------------------- 日付
@@ -178,7 +160,7 @@ function autoGrow(ta, { follow = false } = {}) {
   // 高さを測るあいだ一瞬だけページが縮むので、長い日記の下のほうを書いていても画面が飛ばないよう、位置を戻す
   const y = window.scrollY;
   ta.style.height = 'auto';
-  ta.style.height = `${Math.max(ta.scrollHeight, 120)}px`;
+  ta.style.height = `${Math.max(ta.scrollHeight, MIN_HEIGHT)}px`;
   if (window.scrollY !== y) window.scrollTo(0, y);
 
   if (!follow || document.activeElement !== ta || ta.selectionEnd !== ta.value.length) return;
@@ -258,47 +240,3 @@ on('photo-view', () => {
   const sheet = openSheet({ title: '写真', body: html`<img class="photo-full" src="${photoUrl}" alt="この日の写真" />` });
   sheet.el.classList.add('photo-sheet');
 });
-
-// ---------------------------------------------------------------- 読書（読書記録アプリから取り込んだ本）
-
-function renderReading() {
-  const card = $('#reading-card');
-  card.innerHTML = String(readingCard(date));
-  fitReviews(card);
-}
-
-// ---------------------------------------------------------------- その日の瞑想・運動
-
-function renderMeditations() {
-  const list = store.meditationsOn(date);
-  const total = list.reduce((a, m) => a + m.minutes, 0);
-  const isToday = date === today();
-  $('#today-med').innerHTML = html`
-    <h2 class="card-title">
-      <i class="dot c-meditation"></i>瞑想
-      ${total ? html`<span class="title-meta">合計 ${fmtMinutes(total)}</span>` : ''}
-    </h2>
-    ${list.length ? html`<ul class="list">${list.map((m) => meditationRow(m))}</ul>` : html`<p class="empty">${isToday ? 'まだ瞑想していません' : 'この日の記録はありません'}</p>`}
-    <div class="card-actions">
-      ${isToday ? html`<button type="button" class="btn soft" data-action="today-go" data-tab="meditation">タイマーをひらく</button>` : ''}
-      <button type="button" class="btn soft" data-action="today-add-med">${raw(icon.plus)}<span>手で追加</span></button>
-    </div>`.toString();
-}
-
-function renderWorkouts() {
-  const list = store.workoutsOn(date);
-  const isToday = date === today();
-  $('#today-wo').innerHTML = html`
-    <h2 class="card-title">
-      <i class="dot c-workout"></i>運動
-      ${list.length ? html`<span class="title-meta">${list.length}件</span>` : ''}
-    </h2>
-    ${list.length ? html`<ul class="list">${list.map((w) => workoutRow(w))}</ul>` : html`<p class="empty">${isToday ? 'まだ運動の記録がありません' : 'この日の記録はありません'}</p>`}
-    <div class="card-actions">
-      <button type="button" class="btn soft" data-action="today-add-wo">${raw(icon.plus)}<span>運動を記録</span></button>
-    </div>`.toString();
-}
-
-on('today-go', (btn) => go(btn.dataset.tab));
-on('today-add-med', () => openMeditationSheet({ date }));
-on('today-add-wo', () => (date === today() ? go('workout') : openWorkoutSheet({ date })));
